@@ -7866,16 +7866,14 @@
 
       function getRecommendedGroupStep(group) {
         if (!group.checked) return "players";
-        if (!group.rankingCreated) return "ranking";
-        if (!group.configurationConfirmed) return "configuration";
         return "configuration";
       }
 
       function getResumeGroupStep(group) {
         const step = group.flowStep;
         if (step === "players") return "players";
-        if (step === "ranking" && group.checked) return "ranking";
-        if (step === "configuration" && group.rankingCreated) return "configuration";
+        if (step === "ranking") return group.checked ? "configuration" : "players";
+        if (step === "configuration" && group.checked) return "configuration";
         return getRecommendedGroupStep(group);
       }
 
@@ -7899,21 +7897,14 @@
           return {
             label: "Spieler prüfen",
             progress: group.checked
-              ? "Spieler prüfen · Startrangliste ausstehend"
+              ? "Spieler geprüft · Konfiguration ausstehend"
               : "Bereit zur Vorbereitung",
             action: "players",
           };
         }
-        if (step === "ranking") {
-          return {
-            label: "Startrangliste erstellen",
-            progress: "Spieler geprüft · Startrangliste ausstehend",
-            action: "ranking",
-          };
-        }
         return {
           label: "Konfiguration prüfen",
-          progress: "Startrangliste erstellt · Konfiguration ausstehend",
+          progress: "Spieler geprüft · Konfiguration ausstehend",
           action: "configuration",
         };
       }
@@ -7927,9 +7918,7 @@
           const progress = document.querySelector(`[data-checkin-progress="${groupId}"]`);
           if (!button || !progress) return;
           const state = getCheckinStep(group);
-          const isPrep = ["players", "ranking", "configuration"].includes(
-            state.action,
-          );
+          const isPrep = ["players", "configuration"].includes(state.action);
           button.hidden = false;
           button.textContent = state.label;
           button.classList.toggle("btn-outline-primary", isPrep);
@@ -7943,7 +7932,7 @@
         const group = groups[groupId];
         if (!group) return;
         const step = getCheckinStep(group);
-        if (["players", "ranking", "configuration"].includes(step.action)) {
+        if (["players", "configuration"].includes(step.action)) {
           openGroupFlowDialog(groupId, getResumeGroupStep(group));
         } else {
           currentGroupId = groupId;
@@ -8172,18 +8161,6 @@
               task: "Spieler prüfen",
               hint: "Prüfe die Teilnehmerliste und ergänze bei Bedarf Spieler.",
               button: "Spieler prüfen",
-              action: "prepare-group",
-              icon: listIconSvg,
-              clickable: true,
-              outline: true,
-            };
-          }
-          if (step === "ranking") {
-            return {
-              title: "Vorbereitung",
-              task: "Startrangliste erstellen",
-              hint: "Die Spieler sind geprüft. Prüfe und bearbeite die Startrangliste.",
-              button: "Startrangliste erstellen",
               action: "prepare-group",
               icon: listIconSvg,
               clickable: true,
@@ -8897,21 +8874,14 @@
       function groupFlowStepperMarkup(group) {
         const steps = [
           ["players", "Spieler prüfen"],
-          ["ranking", "Startrangliste"],
           ["configuration", "Konfiguration"],
         ];
         return steps
           .map(([id, label], index) => {
             const done =
               (id === "players" && group.checked) ||
-              (id === "ranking" && group.rankingCreated) ||
               (id === "configuration" && group.configurationConfirmed);
-            const allowed =
-              id === "players"
-                ? true
-                : id === "ranking"
-                  ? group.checked
-                  : group.rankingCreated;
+            const allowed = id === "players" ? true : group.checked;
             return `
               <button
                 type="button"
@@ -9063,26 +9033,12 @@
             <p class="form-hint">
               Prüfe die Teilnehmerliste der Gruppe. Die Spielerdaten stammen aus den
               offiziellen Meldedaten; danach geht es im selben Fenster weiter zur
-              Startrangliste.
+              Konfiguration.
             </p>
             ${groupFlowPlayersMarkup(group)}
           `;
-          hint.textContent = `Nächster Schritt für ${group.name}: Startrangliste prüfen.`;
-          primary.textContent = "Weiter zur Startrangliste";
-        } else if (step === "ranking") {
-          title.textContent = `Startrangliste – ${group.name}`;
-          meta.textContent = `${group.players.length} Teilnehmer · FIDE-Sortierung nach Elo → Titel → Name`;
-          stepMarkup = `
-            <p class="form-hint">
-              Die Startrangliste wird aus den offiziellen Spielerdaten nach FIDE sortiert:
-              Elo absteigend, dann Titel, dann Name.
-            </p>
-            ${groupFlowRankingTableMarkup(group)}
-          `;
           hint.textContent = `Nächster Schritt für ${group.name}: Konfiguration prüfen.`;
-          primary.textContent = group.rankingCreated
-            ? "Weiter zur Konfiguration"
-            : "Startrangliste erstellen & zur Konfiguration";
+          primary.textContent = "Weiter zur Konfiguration";
         } else {
           title.textContent = `Konfiguration prüfen – ${group.name}`;
           meta.textContent = `${group.players.length} Teilnehmer · ${group.rounds} Runden`;
@@ -9111,9 +9067,11 @@
 
       function resolveGroupFlowStep(group, step) {
         let resolvedStep = step || getResumeGroupStep(group);
-        if (resolvedStep === "ranking" && !group.checked) resolvedStep = "players";
-        if (resolvedStep === "configuration" && !group.rankingCreated) {
-          resolvedStep = getRecommendedGroupStep(group);
+        if (resolvedStep === "ranking") {
+          resolvedStep = group.checked ? "configuration" : "players";
+        }
+        if (resolvedStep === "configuration" && !group.checked) {
+          resolvedStep = "players";
         }
         return resolvedStep;
       }
@@ -10530,7 +10488,6 @@
 
 
       const flowProgressSteps = [
-        "Startrangliste",
         "Konfiguration prüfen",
         "Paarungen Runde 1",
         "Ergebnisse Runde 1",
@@ -10569,8 +10526,8 @@
         document.querySelectorAll(".flow-progress").forEach((progress) => {
           const screenId = progress.closest(".screen")?.id;
           let step = 0;
-          if (screenId === "configuration-screen") {
-            step = 1;
+          if (screenId === "configuration-screen" || screenId === "ranking-screen") {
+            step = 0;
           } else if (
             screenId === "round-entry-screen" ||
             screenId === "round-review-screen"
@@ -10584,9 +10541,9 @@
                 roundObj.pairingsPublished &&
                 group.activeRoundView !== "pairings");
             if (roundNumber === 1) {
-              step = isResultsStep ? 3 : 2;
+              step = isResultsStep ? 2 : 1;
             } else {
-              step = isResultsStep ? 5 : 4;
+              step = isResultsStep ? 4 : 3;
             }
           }
           progress.querySelectorAll(".flow-progress-segment").forEach((segment) => {
@@ -10700,7 +10657,7 @@
         const intro = document.getElementById("players-dialog-intro");
         if (intro) {
           intro.textContent =
-            "Prüfe die Teilnehmerliste der Gruppe. Mit „Geprüft“ klappst du sie ein. Danach geht es direkt weiter zur Startrangliste.";
+            "Prüfe die Teilnehmerliste der Gruppe. Mit „Geprüft“ klappst du sie ein. Danach geht es direkt weiter zur Konfiguration.";
         }
         const groupSwitch = document.getElementById("players-group-switch");
         if (groupSwitch) groupSwitch.hidden = groupOrder.length < 2;
@@ -10715,7 +10672,7 @@
         const footerHint = document.getElementById("players-footer-hint");
         if (footerHint) {
           footerHint.textContent =
-            "Die Gruppe wird einzeln geprüft und weiter zur Startrangliste geführt.";
+            "Die Gruppe wird einzeln geprüft und weiter zur Konfiguration geführt.";
         }
         renderCheckGroups();
         document.getElementById("players-dialog").classList.toggle("open", playersDialogOpen);
@@ -10842,7 +10799,7 @@
           ? `${group.name} · ${entries.length} verfügbare Nachmeldungen`
           : `${group.name} · ${entries.length} Teilnehmende`;
         document.getElementById("nomination-hint").textContent = isAdd
-          ? "Wähle eine Person aus den offiziellen Meldedaten. Die Daten werden übernommen und erscheinen anschließend in der Startrangliste."
+          ? "Wähle eine Person aus den offiziellen Meldedaten. Die Daten werden übernommen und erscheinen anschließend in der Teilnehmerliste."
           : "Wähle die Person, deren Anmeldung storniert werden soll. Die Person wird aus der Teilnehmerliste der Gruppe entfernt.";
         const list = document.getElementById("nomination-list");
         if (!entries.length) {
@@ -11871,21 +11828,13 @@
           if (!group) return;
           if (step === "players") {
             group.checked = true;
-            groupFlowDialog.editingPlayers = false;
-            groupFlowDialog.step = "ranking";
-            group.flowStep = "ranking";
-            renderOverviewCheckin();
-            renderGroupFlowDialog();
-            showToast(`${group.name}: Spieler geprüft – weiter zur Startrangliste.`);
-            return;
-          }
-          if (step === "ranking") {
             group.rankingCreated = true;
+            groupFlowDialog.editingPlayers = false;
             groupFlowDialog.step = "configuration";
             group.flowStep = "configuration";
             renderOverviewCheckin();
             renderGroupFlowDialog();
-            showToast(`${group.name}: Startrangliste erstellt – weiter zur Konfiguration.`);
+            showToast(`${group.name}: Spieler geprüft – weiter zur Konfiguration.`);
             return;
           }
           group.configurationConfirmed = true;
