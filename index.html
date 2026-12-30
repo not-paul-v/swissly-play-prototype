@@ -4750,6 +4750,441 @@
         font-size: 12.5px;
         font-variant-numeric: tabular-nums;
       }
+
+      /* ---------- Mobile: bessere Bedienbarkeit ---------- */
+      .pairing-mobile-startnr {
+        display: none;
+      }
+
+      .swap-label {
+        display: none;
+      }
+
+      @media (max-width: 640px) {
+        body {
+          padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        }
+
+        .dialog {
+          max-height: calc(100vh - 24px);
+          max-height: calc(100dvh - 24px);
+        }
+
+        .dialog-backdrop {
+          padding: 12px;
+        }
+
+        .player-dialog-head {
+          padding: 16px 16px 12px;
+        }
+
+        .player-dialog-body {
+          min-height: 0;
+          padding: 14px 16px 16px;
+        }
+
+        .player-dialog-body .confirm-actions {
+          position: sticky;
+          bottom: -16px;
+          z-index: 2;
+          margin: 12px -16px -16px;
+          padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+          border-top: 1px solid var(--border);
+          background: var(--card);
+        }
+
+        .player-dialog-body .confirm-actions .btn {
+          flex: 1 1 auto;
+          min-height: 40px;
+        }
+
+        .players-dialog-footer {
+          gap: 8px;
+        }
+
+        .players-footer-actions {
+          width: 100%;
+        }
+
+        .players-footer-actions .btn {
+          width: 100%;
+          flex: 1 1 100%;
+          height: auto;
+          min-height: 40px;
+          padding: 8px 12px;
+          line-height: 1.25;
+          white-space: normal;
+        }
+
+        .icon-button {
+          width: 40px;
+          height: 40px;
+        }
+
+        .btn {
+          min-height: 40px;
+        }
+
+        .btn-compact {
+          height: auto;
+          min-height: 34px;
+          padding: 6px 10px;
+        }
+
+        .segmented button {
+          min-height: 36px;
+        }
+
+        .tabs {
+          gap: 16px;
+        }
+
+        .tab {
+          padding-top: 6px;
+        }
+
+        .management-header .header-actions .btn {
+          max-width: 100%;
+          height: auto;
+          min-height: 40px;
+          padding: 8px 10px;
+          line-height: 1.25;
+          white-space: normal;
+        }
+
+        .management-header .header-actions.review-actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+          width: 100%;
+        }
+
+        .review-actions .btn-primary {
+          grid-column: 1 / -1;
+        }
+
+        .toast {
+          top: calc(64px + env(safe-area-inset-top, 0px));
+          right: 12px;
+          bottom: auto;
+          left: 12px;
+          max-width: none;
+        }
+
+        .proto-toolbar {
+          right: 8px;
+          bottom: max(8px, env(safe-area-inset-bottom, 0px));
+          left: 8px;
+          width: auto;
+          max-width: none;
+          flex-wrap: nowrap;
+          justify-content: flex-start;
+          overflow-x: auto;
+          border-radius: 9999px;
+          transform: none;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .proto-toolbar::-webkit-scrollbar {
+          display: none;
+        }
+
+        .proto-toolbar > span {
+          display: none;
+        }
+
+        .proto-toolbar button {
+          height: 40px;
+          flex-shrink: 0;
+          padding: 0 10px;
+        }
+
+        /* Breite Tabellen: Listen-Paarungen als Karten */
+        .participants-card .table-scroll {
+          max-height: none;
+          overflow-y: visible;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        #round-entry-screen .participants-card .table-scroll {
+          max-height: none;
+        }
+
+        .results-card table:not(.cr-table) thead {
+          display: none;
+        }
+
+        .results-card table:not(.cr-table),
+        .results-card table:not(.cr-table) tbody {
+          display: block;
+          width: 100%;
+        }
+
+        .results-card table:not(.cr-table) tr {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 8px 12px;
+          padding: 12px 14px;
+          border-bottom: 1px solid var(--border);
+          white-space: normal;
+        }
+
+        .results-card table:not(.cr-table) tr:last-child {
+          border-bottom: 0;
+        }
+
+        .results-card table:not(.cr-table) td {
+          display: block;
+          min-width: 0;
+          padding: 0;
+          border: 0;
+          text-align: left;
+          white-space: normal;
+        }
+
+        .results-card table:not(.cr-table) td.list-start-number {
+          display: none;
+        }
+
+        .results-card table:not(.cr-table) td.pairing-board {
+          font-size: 11px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          color: var(--muted-foreground);
+          text-transform: uppercase;
+        }
+
+        .results-card table:not(.cr-table) td.pairing-board::before {
+          content: "Brett ";
+        }
+
+        #results-entry-variant-1.pairing-preview table:not(.cr-table) #results-entry-rows tr {
+          grid-template-areas:
+            "board board"
+            "white black";
+        }
+
+        #results-entry-variant-1.pairing-preview table:not(.cr-table) #results-entry-rows td:nth-child(3) {
+          grid-area: white;
+        }
+
+        #results-entry-variant-1.pairing-preview table:not(.cr-table) #results-entry-rows td:nth-child(4) {
+          grid-area: black;
+          text-align: left;
+        }
+
+        #results-entry-variant-1:not(.pairing-preview) table:not(.cr-table) #results-entry-rows tr:not(.manual-pairing-row),
+        #review-results-view table:not(.cr-table) #results-review-rows tr,
+        #results-entry-variant-2 table:not(.cr-table) #sm-entry-rows tr {
+          grid-template-areas:
+            "board board"
+            "white black"
+            "result result";
+        }
+
+        #results-entry-variant-1:not(.pairing-preview) table:not(.cr-table) #results-entry-rows tr:not(.manual-pairing-row) td:nth-child(3),
+        #review-results-view table:not(.cr-table) #results-review-rows td:nth-child(3),
+        #results-entry-variant-2 table:not(.cr-table) #sm-entry-rows td:nth-child(3) {
+          grid-area: white;
+        }
+
+        #results-entry-variant-1:not(.pairing-preview) table:not(.cr-table) #results-entry-rows tr:not(.manual-pairing-row) td:nth-child(5),
+        #review-results-view table:not(.cr-table) #results-review-rows td:nth-child(5),
+        #results-entry-variant-2 table:not(.cr-table) #sm-entry-rows td:nth-child(5) {
+          grid-area: black;
+          text-align: left;
+        }
+
+        #results-entry-variant-1:not(.pairing-preview) table:not(.cr-table) #results-entry-rows tr:not(.manual-pairing-row) td:nth-child(4),
+        #review-results-view table:not(.cr-table) #results-review-rows td:nth-child(4),
+        #results-entry-variant-2 table:not(.cr-table) #sm-entry-rows td:nth-child(4) {
+          grid-area: result;
+        }
+
+        .pairing-player {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 2px 6px;
+        }
+
+        .pairing-name {
+          overflow: visible;
+          text-align: left;
+          white-space: normal;
+        }
+
+        .pairing-mobile-startnr {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 18px;
+          height: 18px;
+          padding: 0 4px;
+          border-radius: 9999px;
+          background: var(--muted);
+          color: var(--muted-foreground);
+          font-size: 10.5px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .results-card td.result-cell,
+        .results-card td.sm-result-cell {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .results-card table:not(.cr-table) td.result-cell::before,
+        .results-card table:not(.cr-table) td.sm-result-cell::before,
+        .results-card table:not(.cr-table) td.review-result-cell::before {
+          content: "Ergebnis";
+          display: block;
+          color: var(--muted-foreground);
+          font-size: 10.5px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        .results-card table:not(.cr-table) .result-options {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: flex-start;
+          gap: 6px;
+        }
+
+        .results-card table:not(.cr-table) .result-option,
+        .results-card table:not(.cr-table) .special-result-button {
+          flex: 1 1 46px;
+          height: 40px;
+          min-width: 46px;
+          padding: 0 8px;
+          font-size: 13px;
+        }
+
+        .results-card table:not(.cr-table) .special-result-button {
+          flex: 0 0 44px;
+        }
+
+        .results-card table:not(.cr-table) .review-result-cell {
+          font-size: 14px;
+          font-weight: 600;
+        }
+
+        /* Manueller Paarungseditor mobil */
+        .results-card #results-entry-rows tr.manual-pairing-row {
+          display: block;
+          padding: 12px 14px;
+        }
+
+        .manual-pairing-row td {
+          display: block;
+          width: 100%;
+          margin-bottom: 8px;
+        }
+
+        .manual-pairing-row td:last-child {
+          margin-bottom: 0;
+        }
+
+        .manual-pairing-row td:nth-child(2)::before,
+        .manual-pairing-row td:nth-child(4)::before {
+          display: block;
+          margin-bottom: 4px;
+          color: var(--muted-foreground);
+          font-size: 10.5px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        .manual-pairing-row td:nth-child(2)::before {
+          content: "Weiß";
+        }
+
+        .manual-pairing-row td:nth-child(4)::before {
+          content: "Schwarz";
+        }
+
+        .manual-pairing-row td.align-right {
+          text-align: left;
+        }
+
+        .manual-pairing-row .manual-swap-cell {
+          text-align: left !important;
+        }
+
+        .manual-swap-button {
+          width: 100%;
+          min-height: 40px;
+        }
+
+        .manual-swap-button .swap-label {
+          display: inline;
+        }
+
+        .pairing-slot {
+          min-height: 44px;
+        }
+
+        .player-cr-card {
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .player-cr-card .player-cr-table {
+          min-width: 540px;
+        }
+
+        /* Tabellen in Rangliste / Flow kompakter */
+        .ranking-table-scroll {
+          max-height: none;
+          min-height: 0;
+        }
+
+        .ranking-table {
+          min-width: 0;
+          table-layout: auto;
+        }
+
+        .ranking-table thead th:nth-child(4),
+        .ranking-table tbody td:nth-child(4),
+        .ranking-table thead th:nth-child(6),
+        .ranking-table tbody td:nth-child(6),
+        .ranking-table colgroup col:nth-child(4),
+        .ranking-table colgroup col:nth-child(6) {
+          display: none;
+        }
+
+        .group-flow-table-wrap {
+          overflow-x: visible;
+        }
+
+        .group-flow-table-wrap--players {
+          max-height: 300px;
+          overflow-y: auto;
+        }
+
+        .group-flow-table-wrap .ranking-table th,
+        .group-flow-table-wrap .ranking-table td {
+          padding: 8px;
+          font-size: 12.5px;
+        }
+
+        .group-flow-table-wrap .ranking-table th:nth-child(2),
+        .group-flow-table-wrap .ranking-table td:nth-child(2) {
+          width: 46px;
+        }
+
+        .group-flow-table-wrap .ranking-table th:nth-child(1),
+        .group-flow-table-wrap .ranking-table td:nth-child(1) {
+          width: 46px;
+        }
+      }
+
     </style>
   </head>
   <body>
@@ -9208,6 +9643,7 @@
 
       function playerMarkup(group, player, { ratingFirst = false } = {}) {
         const groupId = groupIdOf(group);
+        const startNumber = getStartNumberMap(group).get(player.name) ?? "";
         const nameButton = `
             <button
               type="button"
@@ -9219,6 +9655,7 @@
         const rating = `<span class="pairing-rating">${escapeHtml(player.elo)}</span>`;
         return `
           <span class="pairing-player${ratingFirst ? " rating-first" : ""}">
+            <span class="pairing-mobile-startnr">${startNumber}</span>
             ${ratingFirst ? `${rating}${nameButton}` : `${nameButton}${rating}`}
           </span>
         `;
@@ -9484,17 +9921,17 @@
         resultsEntryRows.innerHTML = draft
           .map(
             (entry) => `
-              <tr data-board="${entry.board}">
+              <tr class="manual-pairing-row" data-board="${entry.board}">
                 <td class="pairing-board">${entry.board}</td>
                 <td>${pairingSlotMarkup(group, draft, entry.board, "white")}</td>
-                <td style="text-align: center">
+                <td class="manual-swap-cell" style="text-align: center">
                   <button
-                    class="btn btn-outline btn-compact"
+                    class="btn btn-outline btn-compact manual-swap-button"
                     type="button"
                     data-swap-pairing="${entry.board}"
                     title="Farben tauschen"
                     aria-label="Farben auf Brett ${entry.board} tauschen"
-                  >⇄</button>
+                  >⇄<span class="swap-label"> Farben tauschen</span></button>
                 </td>
                 <td class="align-right">${pairingSlotMarkup(group, draft, entry.board, "black")}</td>
               </tr>
