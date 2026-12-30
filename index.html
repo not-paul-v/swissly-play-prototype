@@ -7385,6 +7385,13 @@
           <button type="button" data-tournament-id="bern">Schachopen Bern</button>
         </div>
       </div>
+      <div class="proto-option">
+        <span>Rundenstart</span>
+        <div class="segmented" id="round-start-switch">
+          <button type="button" data-round-start="start" class="active">Runde starten</button>
+          <button type="button" data-round-start="generate">Paarungen generieren</button>
+        </div>
+      </div>
     </div>
 
     <script>
@@ -7635,6 +7642,11 @@
             : ["title", "play"].includes(params.get("brand"))
               ? "title"
               : "upper",
+        roundStartWording:
+          ["generate", "pairings"].includes(params.get("roundstart")) ||
+          params.get("wording") === "generate"
+            ? "generate"
+            : "start",
         sectionName: ["ablauf", "organisation", "einstellungen"].includes(params.get("section"))
           ? params.get("section")
           : "ablauf",
@@ -8204,12 +8216,19 @@
         const roundOne = group.roundInfo[0];
         const roundTwo = group.roundInfo[1];
 
+        const generateWording = protoState.roundStartWording === "generate";
         if (roundOne.status === "open") {
           return {
             title: "Runde 1/2",
-            task: "Erste Runde starten",
-            hint: "Die Konfiguration ist bestätigt. Starte die erste Runde, prüfe die Paarungen und veröffentliche sie anschließend.",
-            button: "Erste Runde starten",
+            task: generateWording
+              ? "Paarungen Runde 1 generieren"
+              : "Erste Runde starten",
+            hint: generateWording
+              ? "Die Konfiguration ist bestätigt. Generiere die Paarungen für Runde 1, prüfe sie und veröffentliche sie anschließend."
+              : "Die Konfiguration ist bestätigt. Starte die erste Runde, prüfe die Paarungen und veröffentliche sie anschließend.",
+            button: generateWording
+              ? "Paarungen Runde 1 generieren"
+              : "Erste Runde starten",
             action: "start-round",
             round: 1,
             icon: playIconSvg,
@@ -8241,9 +8260,15 @@
         if (roundTwo.status === "open") {
           return {
             title: "Runde 1/2",
-            task: "Runde 1 abgeschlossen",
-            hint: "Starte die zweite Runde, prüfe die Paarungen und veröffentliche sie danach.",
-            button: "Zweite Runde starten",
+            task: generateWording
+              ? "Paarungen Runde 2 generieren"
+              : "Runde 1 abgeschlossen",
+            hint: generateWording
+              ? "Die erste Runde ist abgeschlossen. Generiere die Paarungen für Runde 2, prüfe sie und veröffentliche sie danach."
+              : "Starte die zweite Runde, prüfe die Paarungen und veröffentliche sie danach.",
+            button: generateWording
+              ? "Paarungen Runde 2 generieren"
+              : "Zweite Runde starten",
             action: "start-round",
             round: 2,
             icon: playIconSvg,
@@ -11726,6 +11751,14 @@
           });
         });
       document
+        .querySelectorAll("#round-start-switch button")
+        .forEach((button) => {
+          button.addEventListener("click", () => {
+            protoState.roundStartWording = button.dataset.roundStart;
+            renderScreen();
+          });
+        });
+      document
         .getElementById("proto-variants-toggle")
         .addEventListener("click", (event) => {
           event.stopPropagation();
@@ -12004,6 +12037,14 @@
         ["proto-overview", "proto-players", "proto-cockpit", "proto-settings"].forEach((id) => {
           document.getElementById(id).classList.toggle("active", id === activeId);
         });
+        document
+          .querySelectorAll("#round-start-switch button")
+          .forEach((button) => {
+            button.classList.toggle(
+              "active",
+              button.dataset.roundStart === protoState.roundStartWording,
+            );
+          });
       }
 
       document.getElementById("proto-overview").addEventListener("click", () => {
