@@ -7366,6 +7366,7 @@
         <span>Marke</span>
         <div class="segmented" id="brand-case-switch">
           <button type="button" data-brand-case="upper" class="active">swissly PLAY</button>
+          <button type="button" data-brand-case="title">swissly Play</button>
           <button type="button" data-brand-case="lower">swissly play</button>
         </div>
       </div>
@@ -7628,7 +7629,12 @@
       let autoSync = params.get("sync") !== "0";
 
       const protoState = {
-        brandCase: params.get("brand") === "lower" ? "lower" : "upper",
+        brandCase:
+          params.get("brand") === "lower"
+            ? "lower"
+            : ["title", "play"].includes(params.get("brand"))
+              ? "title"
+              : "upper",
         sectionName: ["ablauf", "organisation", "einstellungen"].includes(params.get("section"))
           ? params.get("section")
           : "ablauf",
@@ -8052,10 +8058,15 @@
       }
 
       function renderBrand() {
-        const word = protoState.brandCase === "lower" ? " play" : " PLAY";
+        const word =
+          protoState.brandCase === "lower"
+            ? " play"
+            : protoState.brandCase === "title"
+              ? " Play"
+              : " PLAY";
         document.getElementById("header-brand-play").textContent = word;
         document.getElementById("footer-brand-play").textContent = word;
-        const copy = protoState.brandCase === "lower" ? "swissly play" : "swissly PLAY";
+        const copy = `swissly${word}`;
         document.querySelectorAll("[data-brand-play-copy]").forEach((node) => {
           node.textContent = copy;
         });
