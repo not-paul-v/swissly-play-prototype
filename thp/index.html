@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Die FIDE-Anforderungen an Tournament Handler Programs (THP), standalone erklärt, mit Quelle an jedem Fakt und Markierung für BBP Pairings.">
+  <title>THP-Anforderungen · FIDE</title>
+  <style>
+    :root {
+      --paper: #f4efe4;
+      --ink: #17201d;
+      --muted: #59625d;
+      --line: #c9c1b1;
+      --red: #c63b2e;
+      --green: #1e5543;
+      --green-soft: #e5efe9;
+      --amber: #8b5c12;
+      --amber-soft: #f5ead3;
+      --card: #fbf8f0;
+      --sans: "Avenir Next", "Segoe UI", sans-serif;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --mono: "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-snap-type: y proximity; scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.45 var(--sans); }
+    a { color: var(--green); text-underline-offset: 0.18em; }
+    a:hover { color: var(--red); }
+    .slide {
+      position: relative;
+      min-height: 100svh;
+      scroll-snap-align: start;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: clamp(2rem, 4.5vh, 3.8rem) clamp(1.4rem, 5.5vw, 5.5rem);
+      border-bottom: 1px solid var(--line);
+    }
+    .slide::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 6px;
+      background: var(--red);
+      transform-origin: left;
+      transform: scaleX(var(--progress, 0));
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      color: var(--red);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin: 0 0 0.85rem;
+    }
+    .eyebrow .num { font: 600 0.82rem var(--mono); color: var(--ink); letter-spacing: 0; }
+    h1, h2, h3 { font-family: var(--serif); font-weight: 500; line-height: 1.08; margin: 0; text-wrap: balance; }
+    h1 { font-size: clamp(2.7rem, 8vw, 6rem); max-width: 13ch; letter-spacing: -0.045em; }
+    h2 { font-size: clamp(2rem, 4.7vw, 3.9rem); letter-spacing: -0.035em; max-width: 28ch; }
+    h3 { font-size: clamp(1.12rem, 1.7vw, 1.4rem); letter-spacing: -0.015em; }
+    p { max-width: 78ch; }
+    .lead { font-size: clamp(1.02rem, 1.5vw, 1.3rem); color: var(--muted); max-width: 74ch; margin: 1rem 0 0; }
+    .small { font-size: 0.82rem; color: var(--muted); max-width: 95ch; margin: 0.9rem 0 0; line-height: 1.4; }
+    .trf-legend { font-size: 0.9rem; line-height: 1.6; }
+    .trf-legend .symbol { font-size: 1.18rem; font-weight: 400; }
+    .fine { color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; gap: 0.85rem; margin-top: 1.45rem; align-items: stretch; }
+    .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .split { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 0.85fr); gap: 1.4rem; align-items: start; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: clamp(0.85rem, 1.45vw, 1.35rem);
+    }
+    .card .k {
+      display: block;
+      color: var(--red);
+      font: 600 0.67rem/1.3 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+    .card p { margin: 0.45rem 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    .card p:first-of-type { margin-top: 0.45rem; }
+    .card ul { margin: 0.45rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    .card li + li { margin-top: 0.3rem; }
+    .card.tall { display: flex; flex-direction: column; }
+    .codes { display: block; font: 500 0.75rem/1.55 var(--mono); color: var(--ink); margin: 0.35rem 0 0; overflow-wrap: anywhere; }
+    .callout {
+      border-left: 4px solid var(--red);
+      padding: 0.1rem 0 0.1rem 0.9rem;
+      margin-top: 1.15rem;
+      max-width: 88ch;
+      font-size: 0.9rem;
+      line-height: 1.42;
+    }
+    .callout strong { font-family: var(--serif); font-weight: 500; font-size: 1.03rem; }
+    .callout.green { border-left-color: var(--green); }
+    .callout.amber { border-left-color: var(--amber); }
+    .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 1.5rem; padding: 0; list-style: none; counter-reset: stage; }
+    .step { border-top: 2px solid var(--line); padding: 0.85rem 0.85rem 0 0; position: relative; }
+    .step::before {
+      counter-increment: stage;
+      content: counter(stage, decimal-leading-zero);
+      font: 600 0.74rem var(--mono);
+      color: var(--red);
+      display: block;
+      margin-bottom: 0.45rem;
+    }
+    .step strong { display: block; font: 500 1.18rem var(--serif); margin-bottom: 0.25rem; }
+    .step span { color: var(--muted); font-size: 0.8rem; line-height: 1.35; display: block; }
+    .step:last-child { border-top-color: var(--red); }
+    .legend-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1rem;
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+    .legend-box h3 { font-size: 1.25rem; margin-bottom: 0.55rem; }
+    .legend-box p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.8rem; }
+    .legend-row { display: flex; gap: 0.55rem; align-items: flex-start; margin-top: 0.5rem; }
+    .legend-row .mark { flex: 0 0 auto; min-width: 2.2rem; color: var(--green); font-weight: 700; }
+    .bbp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      margin-top: 0.75rem;
+      padding: 0.27rem 0.52rem;
+      border: 1px solid color-mix(in srgb, var(--green) 35%, transparent);
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font: 600 0.67rem/1.25 var(--mono);
+      letter-spacing: 0.01em;
+    }
+    .bbp-badge::before { content: "◆"; font-size: 0.78rem; line-height: 1; }
+    .bbp-badge.partial {
+      border-color: color-mix(in srgb, var(--amber) 38%, transparent);
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+    .bbp-badge.partial::before { content: "◐"; }
+    .bbp-badge.none {
+      border-color: var(--line);
+      background: transparent;
+      color: var(--muted);
+    }
+    .bbp-badge.none::before { content: "–"; }
+    .bbp-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 0.9rem;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+    .bbp-line .bbp-badge { margin-top: 0; flex: 0 0 auto; }
+    .bbp-line p { margin: 0; max-width: 88ch; }
+    .bbp-point {
+      margin-top: 0.7rem;
+      padding-top: 0.55rem;
+      border-top: 1px dashed color-mix(in srgb, var(--line) 72%, transparent);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.35;
+    }
+    .card .bbp-point { margin-bottom: 0; }
+    .bbp-point .bbp-badge,
+    .bbp-inline {
+      margin: 0;
+      padding: 0.15rem 0.4rem;
+      gap: 0.25rem;
+      font-size: 0.6rem;
+      flex: 0 0 auto;
+    }
+    .bbp-inline { vertical-align: baseline; }
+    .card li .bbp-inline { margin-left: 0.3rem; }
+    .krow { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+    .krow .k { margin-bottom: 0; }
+    .flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22rem;
+      padding: 0.17rem 0.42rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: transparent;
+      font: 600 0.6rem/1.2 var(--mono);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .flag.yes { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); background: var(--green-soft); }
+    .flag.rule { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 38%, transparent); background: var(--amber-soft); }
+    .flag.no { color: var(--muted); }
+    .data-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 0.7rem; }
+    .data-item { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 0.55rem 0.65rem; }
+    .data-item .head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.32rem; }
+    .data-item .head strong { font: 600 0.82rem var(--sans); }
+    .data-item .detail { display: block; color: var(--muted); font-size: 0.71rem; line-height: 1.32; margin-top: 0.18rem; }
+    .data-item .bbp-point { margin-top: 0.32rem; padding-top: 0.3rem; font-size: 0.65rem; line-height: 1.28; }
+    .offen {
+      display: inline-block;
+      margin-right: 0.3rem;
+      padding: 0.08rem 0.38rem;
+      border: 1px dashed var(--red);
+      border-radius: 3px;
+      background: #fbe9e6;
+      color: var(--red);
+      font: 700 0.6rem/1.3 var(--mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      vertical-align: 0.08em;
+      white-space: nowrap;
+    }
+    .offen::before { content: "? "; }
+    .flag.open { color: var(--red); border: 1px dashed var(--red); background: #fbe9e6; }
+    .symbol { font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols", sans-serif; font-weight: 600; }
+    .table { width: 100%; border-collapse: collapse; margin-top: 0.35rem; font-size: 0.86rem; }
+    .table th, .table td { border-top: 1px solid var(--line); padding: 0.55rem 0.55rem 0.55rem 0; text-align: left; vertical-align: top; }
+    .table th { font: 600 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--red); }
+    .table td { color: var(--muted); line-height: 1.38; }
+    .table td:first-child { color: var(--ink); font-weight: 600; width: 28%; }
+    .refs { list-style: none; counter-reset: refs; padding: 0; margin: 1.1rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.7rem; align-items: start; }
+    .refs.second { counter-reset: refs 8; }
+    .refs li { border-top: 1px solid var(--line); padding: 0.62rem 0; font-size: 0.79rem; line-height: 1.35; counter-increment: refs; }
+    .refs li::before { content: "[" counter(refs) "]"; color: var(--red); font: 600 0.7rem var(--mono); margin-right: 0.28rem; }
+    .refs .ref-title { display: block; font-weight: 600; }
+    .refs .ref-desc { display: block; color: var(--muted); font-size: 0.75rem; margin-top: 0.14rem; }
+    .refs a { overflow-wrap: anywhere; }
+    sup.cite {
+      font: 600 0.62em/1 var(--mono);
+      color: var(--red);
+      vertical-align: super;
+      margin-left: 0.08em;
+      letter-spacing: 0;
+    }
+    sup.cite a { color: inherit; text-decoration: none; border-bottom: 1px dotted color-mix(in srgb, var(--red) 55%, transparent); }
+    sup.cite a:hover { background: var(--red); color: #fff; border-bottom-color: var(--red); }
+    sup.cite + sup.cite { margin-left: 0.28em; }
+    footer {
+      margin-top: auto;
+      padding-top: 1.7rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.74rem;
+      letter-spacing: 0.03em;
+    }
+    footer .fine { font-size: 0.74rem; }
+    .cover::after {
+      content: "FIDE · THP";
+      position: absolute;
+      right: clamp(1rem, 4vw, 4rem);
+      bottom: clamp(2rem, 7vh, 5rem);
+      font: 700 clamp(2rem, 7vw, 5rem) var(--mono);
+      letter-spacing: -0.08em;
+      color: transparent;
+      -webkit-text-stroke: 1px var(--line);
+      pointer-events: none;
+    }
+    .cover .lead { max-width: 62ch; }
+    @media (max-width: 1060px) {
+      .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+      .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .slide { padding: 3.7rem 1.25rem 2.2rem; justify-content: flex-start; }
+      .cover { justify-content: center; }
+      .two, .three, .four, .refs, .data-list { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; gap: 0; }
+      .step { padding: 0.75rem 0 0.75rem; }
+      .cover::after { font-size: 2.2rem; bottom: 1rem; opacity: 0.65; }
+      .lead { margin-top: 0.85rem; }
+      footer { padding-top: 1.7rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      html { scroll-snap-type: none; }
+      .slide { min-height: 100vh; break-after: page; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="slide cover" id="start" aria-labelledby="title">
+      <p class="eyebrow"><span class="num">FIDE</span> Tournament Handler Programs</p>
+      <h1 id="title">Was ein THP können muss.</h1>
+      <p class="lead">Die FIDE-Anforderungen an Tournament Handler Programs (THP) – standalone erklärt, mit Quelle an jedem Fakt und einer Markierung, was BBP Pairings übernehmen kann.</p>
+      <p class="small">Grundlage: FIDE-Handbuch, <em>03. Chess Equipment with Electronic Components</em>, Abschnitt 7, gültig ab 1. März 2026.<sup class="cite"><a href="#src-1">1</a></sup> Stand: Dezember 2026. Die roten Zahlen sind Links zu den Quellen am Ende.</p>
+      <footer><span>THP-Anforderungen · FIDE</span><span class="fine">01 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s2">
+      <p class="eyebrow"><span class="num">01</span> Grundlage</p>
+      <h2 id="s2">Was ist ein THP – und was verlangt die FIDE?</h2>
+      <div class="split">
+        <div>
+          <p class="lead">Ein THP ist ein Programm auf einem handelsüblichen Betriebssystem, das Swiss-Turniere verwaltet: Spielerdaten, Paarungen und Ergebnisse. So definiert es die FIDE (Fédération Internationale des Échecs). Für Programme auf anderen Betriebssystemen oder als Online-Plattform <em>kann</em> die FIDE Ausnahmen machen – automatisch gilt keine.<sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="grid three">
+            <article class="card"><span class="k">Spielerdaten</span><h3>FIDE-Ratinglisten importieren</h3><p>Online-Update, eigenes Verfahren oder öffentliche Dateien.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Ratinglisten-Import bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+            <article class="card"><span class="k">Paarungen</span><h3>Mindestens ein System</h3><p>Mindestens ein FIDE-Swiss-System korrekt umsetzen und alle FIDE-Beschleunigungsmethoden unterstützen.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Engine deckt Dutch ab, nicht alle sechs Systeme. Baku ist eingebaut, teilt Gruppe A aber anders auf als C.04.7 (siehe Folie 11).<sup class="cite"><a href="#src-12">12</a></sup><sup class="cite"><a href="#src-13">13</a></sup><sup class="cite"><a href="#src-20">20</a></sup></p></article>
+            <article class="card"><span class="k">Ergebnisse</span><h3>Alle Pflicht-Feinwertungen</h3><p>Endstände mit allen in Mandatory Tie-Breaks gelisteten Feinwertungen korrekt berechnen.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>BBP berechnet keine Endstände. Die SB-, Buchholz- und Median-Werte der Checkliste sind interne Werte für die Burstein-Paarung, keine FIDE-Feinwertungen.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+          </div>
+          <div class="callout"><strong>Compliance gilt pro Paarungssystem.</strong> Ein THP wird nicht pauschal für „Swiss“ anerkannt, sondern für die konkret unterstützten Systeme.<sup class="cite"><a href="#src-1">1</a></sup> § 7.1 legt die Compliance-Bedingungen fest; die Technical Acceptance of Product Compliance (TAPC) und ein späteres Endorsement sind in den General Regulations geregelt.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-2">2</a></sup></div>
+        </div>
+        <aside class="legend-box" aria-label="Legende zur BBP-Markierung">
+          <h3>So liest du die Markierung</h3>
+          <div class="legend-row"><span class="mark">◆ BBP</span><span>kann durch eine BBP-Pairings-Integration übernommen werden.</span></div>
+          <div class="legend-row"><span class="mark">◐ BBP</span><span>nur teilweise oder mit Bedingungen.</span></div>
+          <div class="legend-row"><span class="mark">– ohne</span><span>bleibt Aufgabe des THP („ohne BBP“).</span></div>
+          <div class="legend-row"><span class="mark"><span class="offen">offen</span></span><span>Die Quellen klären es nicht eindeutig. Vor einer Zusage mit der TEC klären.</span></div>
+          <p>BBP Pairings ist eine Paarungs-Engine, kein vollständiges Turnierverwaltungsprogramm.<sup class="cite"><a href="#src-12">12</a></sup> Die Markierung steht am einzelnen Punkt und ist keine Aussage über die FIDE-Konformität des Gesamt-THP.</p>
+        </aside>
+      </div>
+      <footer><span>THP-Anforderungen</span><span class="fine">02 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s3">
+      <p class="eyebrow"><span class="num">02</span> Abgrenzung</p>
+      <h2 id="s3">Was ist ein Swiss-Turnier?</h2>
+      <p class="lead">§ 7 definiert den Begriff nicht eigens. Die <strong>C.04.1 Basic Rules for Swiss Systems</strong> gelten für jedes Swiss-System, sofern das System nichts anderes festlegt. Sie enthalten die gemeinsamen Grundregeln. Gemeint sind also die FIDE-Swiss-Systeme mit festen Regeln, kein beliebiges „Schweizer System“.<sup class="cite"><a href="#src-6">6</a></sup><sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="grid two">
+        <article class="card">
+          <span class="k">C.04.1 · gemeinsame Regeln</span>
+          <h3>Was jedes Swiss-System verlangt</h3>
+          <ul>
+            <li>Die Rundenzahl wird vor Beginn festgelegt.<sup class="cite"><a href="#src-6">6</a></sup></li>
+            <li>Zwei Teilnehmer spielen höchstens einmal gegeneinander.<sup class="cite"><a href="#src-6">6</a></sup></li>
+            <li>Bei ungerader Teilnehmerzahl gibt es einen Pairing-Allocated-Bye (PAB).<sup class="cite"><a href="#src-6">6</a></sup></li>
+            <li>Im Allgemeinen werden Teilnehmer mit gleicher Punktzahl gegeneinander gepaart.<sup class="cite"><a href="#src-6">6</a></sup></li>
+            <li>Farbbilanz und Farbfolge sind begrenzt; die Paarungsregeln müssen nachvollziehbar sein.<sup class="cite"><a href="#src-6">6</a></sup></li>
+          </ul>
+        
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Engine für Swiss-Paarungen (Dutch).<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card">
+          <span class="k">Rundenturnier · Abgrenzung</span>
+          <h3>Berger-Tabellen statt Score-Gruppen</h3>
+          <p>Gepaart werden soll nach Berger-Tabellen („should“), bei Doppelrunden angepasst.<sup class="cite"><a href="#src-10">10</a></sup> Rundenturniere können FIDE-gewertet sein: C.05 § 6.6 nennt Ergebnisse ausdrücklich „for rating“; B.02 beschränkt die Wertung nicht auf Swiss.<sup class="cite"><a href="#src-10">10</a></sup><sup class="cite"><a href="#src-17">17</a></sup> Titel sind möglich: B.01 nennt Round Robin und Double Round Robin als Titelformate.<sup class="cite"><a href="#src-11">11</a></sup></p>
+          <p><strong>Kein THP-Prüfstoff:</strong> § 7.1.1 verlangt ein FIDE-Swiss-System, alle FIDE-Beschleunigungen und die Pflicht-Feinwertungen für Swiss. Rundenturnier-Funktionen sind keine THP-Compliance-Bedingung und nicht Gegenstand der THP-TAPC.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-3">3</a></sup></p>
+        
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Berger-Tabellen für Rundenturniere gehören nicht zum BBP-Umfang.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <footer><span>THP-Anforderungen</span><span class="fine">03 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s4">
+      <p class="eyebrow"><span class="num">03</span> Spielerdaten</p>
+      <h2 id="s4">Spielerdaten: Was gespeichert und verarbeitet wird.</h2>
+      <p class="lead">§ 7 enthält keine Liste von Datenfeldern. Die folgende Übersicht ist eine eigene Ableitung aus THP § 7, C.04.2 und TRF26:<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-4">4</a></sup><sup class="cite"><a href="#src-7">7</a></sup></p>
+      <ul class="data-list">
+        <li class="data-item"><div class="head"><strong>FIDE-Nummer</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">TRF26 R-Pflicht; drei Reserveziffern für die Rating-Auswertung.<sup class="cite"><a href="#src-4">4</a></sup></span><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stammdaten/Import bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Rating (FIDE-Liste)</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">Import per Online-Update, eigenem Verfahren oder öffentlichen Dateien (§ 7.1.1(a)).<sup class="cite"><a href="#src-1">1</a></sup></span><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Import bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Startrang und TPN</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">Sortierung vor Runde 1: Stärke, Titel (nur Einzel), Alphabet; daraus die TPN. Falsche Daten dürfen jederzeit korrigiert werden. Die TPN darf deswegen aber nur geändert werden, bis die 4. Runde gepaart ist.<sup class="cite"><a href="#src-7">7</a></sup></span><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>TPN kommt aus TRF.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Weitere Stammdaten</strong><span class="flag rule">◆ TRF26-Standard</span></div><span class="detail">Name, Federation, Titel, Geburtsdatum, Geschlecht: in TRF26 für die Wertung als □ „Warnung, wenn falsch“ markiert.<sup class="cite"><a href="#src-4">4</a></sup></span><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Pflege bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Runden: Gegner, Farbe, Ergebnis</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">TRF26-Pflichtfelder pro Runde; Grundlage für Punkte und PAB.<sup class="cite"><a href="#src-4">4</a></sup><sup class="cite"><a href="#src-6">6</a></sup></span><p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Paart aus TRF; Erfassung bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Punkte inkl. PAB</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">TRF26 P-Pflicht; im Einzelturnier Summe aus Ergebnissen und PAB.<sup class="cite"><a href="#src-4">4</a></sup><sup class="cite"><a href="#src-6">6</a></sup></span><p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Liest TRF-Punkte; README-Grenzen bei Sonderfällen.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Endstand: Rang und Feinwertungen</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">Alle Pflicht-Feinwertungen korrekt anwenden (§ 7.1.1(c)).<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-5">5</a></sup></span><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>BBP berechnet keine Endstände; die Checkliste zeigt nur Burstein-interne Werte.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>Teilnehmerstatus</strong><span class="flag open">? offen</span></div><span class="detail">Abmeldung, Abwesenheit und Late Entries sind kein eigener Prüfpunkt in § 7.1.1. Sie gehören aber zu den Swiss-Regeln, auf die § 7.1.1(b) verweist (C.04.2 § 2.4, § 3.2–3.3). Abwesenheiten und Byes sind in TRF26 Pflichtcodes pro Runde (Z, H, F, −, +) und beeinflussen die Paarung. Wie weit die eigene Verwaltung geprüft wird, bleibt offen.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-4">4</a></sup><sup class="cite"><a href="#src-7">7</a></sup></span><p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Nachzügler nur aus TRF; Verwaltung bleibt THP.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></li>
+        <li class="data-item"><div class="head"><strong>TRF26 und FIDE-Modus</strong><span class="flag yes">✓ FIDE-Pflicht</span></div><span class="detail">TRF26 lesen/schreiben; englische Oberfläche, Handbuch, PTC/RTG, Testumgebung (§ 7.1.3).<sup class="cite"><a href="#src-1">1</a></sup></span><p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>TRF26/CLI als Teile; Rest bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></li>
+      </ul>
+      <div class="callout"><strong>Markierung:</strong> <span class="flag yes">✓ FIDE-Pflicht</span> = Anforderung an das THP; <span class="flag rule">◆ TRF26-Standard</span> = Datenfeld mit Warnung; <span class="flag open">? offen</span> = Pflichtumfang aus den Quellen nicht eindeutig.</div>
+      <footer><span>THP-Anforderungen</span><span class="fine">04 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s5">
+      <p class="eyebrow"><span class="num">04</span> FIDE-Ratinglisten</p>
+      <h2 id="s5">FIDE-Ratinglisten importieren: drei Wege, ein Ziel.</h2>
+      <p class="lead">§ 7.1.1(a) verlangt, FIDE-Ratinglisten in die Spielerdaten zu übernehmen – auf <strong>mindestens einem</strong> von drei alternativen Wegen. FIDE schreibt dafür weder Dateiformat noch Schnittstelle noch Aktualisierungsfrequenz vor.<sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="grid three">
+        <article class="card"><span class="k">Weg 1</span><h3>Online-Update</h3><p>Das THP holt die Listen online, etwa aus einem FIDE-Download wie <code>players_list.zip</code>.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-19">19</a></sup></p><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Import bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Weg 2</span><h3>Eigenes Verfahren</h3><p>Hersteller-eigene Datenbank oder eigener Aktualisierungsdienst; § 7 lässt die Methode offen.<sup class="cite"><a href="#src-1">1</a></sup></p><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Import bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Weg 3</span><h3>Öffentliche FIDE-Dateien</h3><p>Import öffentlicher Dateien, z. B. TXT/XML. Ohne Netz und Schnittstelle auch im abgeschotteten Testumfeld nutzbar.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-19">19</a></sup></p><p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Import bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Keine Formatvorgabe:</strong> § 7.1.1(a) nennt nur die drei Wege – kein Pflichtformat, keine Pflichtschnittstelle, keine Aktualisierungsfrequenz.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <div class="callout amber"><strong>Für swissly:</strong> Der bestehende Cron-Sync (<code>cron-ratings-sync</code>) holt <code>players_list.zip</code> von <code>ratings.fide.com</code> und schreibt die Spielerdaten in die Datenbank – faktisch ein Online-Update.<sup class="cite"><a href="#src-18">18</a></sup> <span class="offen">offen</span>Ob diese Funktion im THP bzw. FIDE-Modus nachweisbar ist, ist eine separate Frage: Die Anforderung gilt fürs Produkt, nicht nur für einen Backend-Job. Einschätzung, keine FIDE-Aussage: Der einfachste und im abgeschotteten Testumfeld robusteste Weg bleibt der Import öffentlicher FIDE-Dateien.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">05 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s6">
+      <p class="eyebrow"><span class="num">05</span> Startrang</p>
+      <h2 id="s6">Spielstärke ist ein Maß – kein fester FIDE-Wert.</h2>
+      <p class="lead">Vor dem Start bekommt jeder Teilnehmer ein Maß für seine Spielstärke. Die FIDE legt kein festes Maß fest; üblich sind Ratinglisten.<sup class="cite"><a href="#src-7">7</a></sup></p>
+      <div class="grid three">
+        <article class="card"><span class="k">Maß der Stärke</span><h3>Rating oder Schätzung</h3><p>Ist eine Ratingliste für alle verfügbar, soll sie verwendet werden. Es wird empfohlen, die von Spielern gelieferten Werte zu prüfen. Gibt es keine verlässliche Wertung, schätzt der Chief Arbiter die Stärke.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Ratingbeschaffung und Prüfung bleiben THP/Schiedsrichter.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Deutsche Beispiele</span><h3>Elo, DWZ, TWZ</h3><p>Die DWZ (Deutsche Wertungszahl) ist ein Indikator für Spielstärke.<sup class="cite"><a href="#src-15">15</a></sup> Eine TWZ (Turnierwertungszahl) ist turnierbezogen; die Ausschreibung legt fest, wie sie gebildet wird – etwa als höherer Wert aus Elo und DWZ.<sup class="cite"><a href="#src-16">16</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>DWZ/TWZ sind nicht BBP-Aufgabe.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Danach</span><h3>Titel, dann Alphabet</h3><p>Bei Einzelturnieren folgt nach der Stärke die FIDE-Titelreihenfolge (GM-IM-WGM-FM-WIM-CM-WFM-WCM), zuletzt das Alphabet. Nur das Alphabet darf vorab durch ein anderes angekündigtes Kriterium ersetzt werden.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Startrang und Reihenfolge legt THP/Schiedsrichter fest; BBP liest die TPN aus TRF.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>TPN (Tournament Pairing Number).</strong> Der höchste Rang bekommt #1, dann #2 und so weiter. Korrekturen sind möglich; nach der Paarung der vierten Runde darf eine TPN deswegen nicht mehr geändert werden.<sup class="cite"><a href="#src-7">7</a></sup> Nicht verwechseln: Der Startrang bestimmt die TPN vor Runde 1; der Rang in TRF ist der Rang im Turnier (Gleichstand erlaubt).<sup class="cite"><a href="#src-4">4</a></sup><sup class="cite"><a href="#src-7">7</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">06 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s7">
+      <p class="eyebrow"><span class="num">06</span> Late Entries</p>
+      <h2 id="s7">Nachzügler: späte Einträge mit Folgen.</h2>
+      <p class="lead">Ein Late Entry ist ein Teilnehmer, der erst für Paarungen nach Runde 1 berücksichtigt wird.<sup class="cite"><a href="#src-7">7</a></sup></p>
+      <div class="grid two">
+        <article class="card"><span class="k">TPNs</span><h3>Zunächst vorläufig</h3><p>Wegen später Anmeldungen sind die TPNs zu Turnierbeginn vorläufig. Definitiv werden sie erst, wenn die Teilnehmerliste schließt; die Ergebnistabellen werden entsprechend korrigiert.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>TPN-Führung bleibt THP.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Punkte</span><h3>Null für verpasste Runden</h3><p>Nachzügler erhalten für nicht gespielte Runden keine Punkte, sofern die Turnierregeln nichts anderes sagen.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Punkteregeln für verpasste Runden bleiben THP.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Paarung</span><h3>Erst bei Ankunft</h3><p>Er bekommt eine passende TPN und wird nur gepaart, wenn er tatsächlich anwesend ist.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP paart Nachzügler, sobald sie in TRF stehen; Aufnahme und TPN bleiben THP.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Veröffentlichte Paarungen</span><h3>Nur minimal ändern</h3><p>Wird ein Late Entry aufgenommen, dürfen veröffentlichte Paarungen nur geändert werden, wenn der Chief Arbiter es im Turnierinteresse für richtig hält, die Änderungen minimal sind und alle Betroffenen zustimmen.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Änderung veröffentlichter Paarungen entscheidet der Schiedsrichter.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout green"><strong>Baku-Beschleunigung:</strong> Nachzügler werden nach C.04.2 § 2 einsortiert. Der letzte Teilnehmer der beschleunigten Gruppe A (GA) bleibt derselbe wie in der vorherigen Runde; Gruppe A kann dadurch nach Runde 1 ungerade werden.<sup class="cite"><a href="#src-9">9</a></sup> <span class="offen">offen</span>BBP berechnet Gruppe A bei jedem Aufruf neu aus der aktuellen Rangliste. Eine Regel, die den letzten GA-Teilnehmer festhält, ist im Quellcode nicht zu erkennen.<sup class="cite"><a href="#src-13">13</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">07 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s8">
+      <p class="eyebrow"><span class="num">07</span> TRF26 · Spielerzeile</p>
+      <h2 id="s8">R, P, ■ und □: die Spielerzeile lesen.</h2>
+      <p class="lead">Das Tournament Report File (TRF) ist das FIDE-Austauschformat; aktuell ist TRF26.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-4">4</a></sup> Die Spalten R und P zeigen, was für Rating bzw. Pairing samt Feinwertungen gebraucht wird.<sup class="cite"><a href="#src-4">4</a></sup></p>
+      <p class="small trf-legend"><span class="symbol">■</span> Pflicht · <span class="symbol">◙</span> Pflicht bei Titelveranstaltungen · <span class="symbol">□</span> Warnung, wenn falsch · leer = nicht berücksichtigt · R = Rating · P = Pairing einschließlich Feinwertungen.<sup class="cite"><a href="#src-4">4</a></sup></p>
+      <div class="grid four">
+        <article class="card"><span class="k"><span class="symbol">■</span> in R und P</span><h3>Immer Pflicht</h3><span class="codes">Datensatzkennung 001<br>Startrang 1–9999<br>Rang (Gleichstand erlaubt)<br>pro Runde: Gegner-ID, Farbe, Ergebnis<sup class="cite"><a href="#src-4">4</a></sup></span>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>TRF26-Kern; laut README Grenzen bei Freipunkten und variablen Punkten für Hängepartien.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k"><span class="symbol">■</span> nur R</span><h3>FIDE-Nummer</h3><p>Mit drei Reserveziffern; wird für die Rating-Auswertung gebraucht.<sup class="cite"><a href="#src-4">4</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stammdaten und Import bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k"><span class="symbol">■</span> nur P</span><h3>Punkte</h3><p>Format 11.5. Im Einzelturnier der Punktestand laut Tabelle, abhängig vom Punktesystem und vom Wert des PAB. Im Teamturnier ein informatives Feld: die Punkte, die der Spieler am Brett oder durch kampflose Siege geholt hat (standard score).<sup class="cite"><a href="#src-4">4</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Punkte und PAB aus TRF; README-Grenzen bei Sonderfällen.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k"><span class="symbol">□</span> nur R · Warnung</span><h3>Weitere Stammdaten</h3><p>Geschlecht (m/w), Titel, Name (Lastname, Firstname), FIDE-Wertung, FIDE-Federation, Geburtsdatum.<sup class="cite"><a href="#src-4">4</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stammdatenpflege bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Warum „nur eine Spalte“?</strong> Die Markierung gilt spaltenweise: Die FIDE-Nummer ist nur unter R Pflicht, die Punkte nur unter P. Beides dient unterschiedlichen Zwecken – Identität/Wertung auf der einen, Paarung/Endstand auf der anderen Seite.<sup class="cite"><a href="#src-4">4</a></sup> TRF26 regelt den Datenaustausch, nicht die Gestaltung von Eingabemasken.<sup class="cite"><a href="#src-4">4</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">08 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s9">
+      <p class="eyebrow"><span class="num">08</span> FIDE-Swiss</p>
+      <h2 id="s9">Mindestens ein System – Compliance gilt pro System.</h2>
+      <p class="lead">Ein THP muss mindestens eines der aktuellen FIDE-Swiss-Systeme korrekt implementieren; die Konformität wird für jedes unterstützte System erklärt.<sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="callout"><strong>Aktuelle Systeme (gültig ab 1. Februar 2026):</strong> Dutch (C.04.3) · Dubov (C.04.4.1) · Burstein (C.04.4.2) · Lim (C.04.4.3) · Double-Swiss (C.04.5) · Swiss Team (C.04.6).<sup class="cite"><a href="#src-8">8</a></sup> Verlangt ist mindestens eines, nicht alle sechs; das unterstützte System muss vollständig korrekt sein.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <div class="grid three">
+        <article class="card"><span class="k">C.04.1 · gemeinsame Basis</span><h3>Grundregeln für alle</h3><p>Rundenzahl vorher festgelegt; kein Gegner zweimal; in der Regel gleiche Punktzahl gegeneinander; Farbdifferenz höchstens ±2; nicht dreimal in Folge dieselbe Farbe (für beide Regeln sind systemabhängige Ausnahmen möglich); Regeln müssen transparent und erklärbar sein.<sup class="cite"><a href="#src-6">6</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Dutch-Engine setzt die C.04.1-Mechanik um.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">C.04.2 § 1.4</span><h3>Reproduzierbar</h3><p>Die Systeme paaren objektiv, unparteiisch und reproduzierbar. Verschiedene Schiedsrichter oder zugelassene THPs müssen zu identischen Paarungen kommen.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>CLI-Option -c prüft TRF gegen die Engine.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">C.04.2 § 1.4</span><h3>Prüfer nötig</h3><p>Ein System gilt als deprecated, wenn kein FIDE-zugelassenes THP mit kostenlosem Pairing-Checker dafür verfügbar ist.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>CLI ist ein kostenloses Prüfwerkzeug; die FIDE-Zulassung des THP bleibt offen.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <footer><span>THP-Anforderungen</span><span class="fine">09 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s10">
+      <p class="eyebrow"><span class="num">09</span> Swiss-Mechanik</p>
+      <h2 id="s10">PAB, Floats und Farben – die gemeinsame Mechanik.</h2>
+      <p class="lead">Jedes Swiss-System folgt derselben Grundlogik, auch wenn die Feinentscheidungen je System unterschiedlich sind.<sup class="cite"><a href="#src-6">6</a></sup></p>
+      <div class="grid two">
+        <article class="card"><span class="k">C.04.1 § 3</span><h3>Pairing-Allocated-Bye (PAB)</h3><p>Bei ungerader Teilnehmerzahl bleibt eine Person ohne Gegner: kein Gegner, keine Farbe, so viele Punkte wie für einen Sieg – sofern die Ausschreibung nichts anderes sagt. Alle PABs haben denselben Wert.<sup class="cite"><a href="#src-6">6</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Dutch-Engine vergibt den PAB.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">C.04.1 § 4</span><h3>Kein zweiter PAB</h3><p>Wer schon einen PAB hatte oder ohne Spiel einen vollen Siegpunkt bekommen hat, darf keinen weiteren PAB erhalten.<sup class="cite"><a href="#src-6">6</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Teil der Dutch-Engine.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">C.04.1 § 5 · C.04.3</span><h3>Punktgruppen und Floats</h3><p>In der Regel werden Spieler gleicher Punktzahl gepaart. Wer in der eigenen Punktgruppe keinen Gegner findet, wird als Floater in eine benachbarte Punktgruppe geschoben.<sup class="cite"><a href="#src-6">6</a></sup><sup class="cite"><a href="#src-8">8</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Floats und Scoregruppen in der Dutch-Engine.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">C.04.1 § 6–8</span><h3>Farben</h3><p>Die Farbdifferenz (Weiß minus Schwarz) liegt zwischen −2 und +2; niemand spielt dreimal hintereinander dieselbe Farbe. Für beide Regeln sind Ausnahmen je System möglich. Bevorzugt wird die seltenere Farbe oder der Wechsel.<sup class="cite"><a href="#src-6">6</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Farbvergabe in der Dutch-Engine.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Transparenz und Integrität:</strong> Die Regeln müssen so klar sein, dass die verantwortliche Person sie erklären kann. Korrekte Paarungen dürfen nicht zugunsten eines Teilnehmers geändert werden (C.04.2 § 1.5).<sup class="cite"><a href="#src-6">6</a></sup><sup class="cite"><a href="#src-7">7</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">10 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s11">
+      <p class="eyebrow"><span class="num">10</span> Beschleunigung</p>
+      <h2 id="s11">Nur Baku ist FIDE-definiert.</h2>
+      <p class="lead">Beschleunigung verändert frühe Score-Gruppen, ohne die Endwertung zu verfälschen; sie ersetzt kein Paarungssystem, sondern ergänzt es. C.04.7 definiert derzeit nur die Baku Acceleration Method; weitere Methoden können aufgenommen werden, wenn sie statistisch nachweislich bessere Ergebnisse liefern oder bei vergleichbarer Wirkung einfacher sind.<sup class="cite"><a href="#src-9">9</a></sup></p>
+      <div class="grid two">
+        <article class="card"><span class="k">1 · Gruppen</span><h3>GA und GB</h3><p>Die nach Stärke sortierte Liste wird geteilt: GA (Gruppe A) ist die erste Hälfte, aufgerundet auf die nächste gerade Zahl; GB (Gruppe B) ist der Rest. Beispiel: Bei 161 Teilnehmern kommt 82 in GA.<sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP abweichend</span>BBP bildet GA selbst (bei Typcode <code>FIDE_DUTCH_BAKU</code> in Zeile 192) und prüft Sieg = 2 × Remis. GA hat dort aber ⌈N/2⌉ Teilnehmer statt der FIDE-Zahl 2 × ⌈N/4⌉: bei 161 also 81 statt 82. Das ist als offenes Issue gemeldet. Virtuelle Punkte lassen sich alternativ manuell per 250-/XXA-Zeilen vorgeben.<sup class="cite"><a href="#src-13">13</a></sup><sup class="cite"><a href="#src-20">20</a></sup></p></article>
+        <article class="card"><span class="k">2 · Runden</span><h3>Erste Hälfte, aufgerundet</h3><p>Beschleunigt wird die erste Hälfte der Turnierrunden, aufgerundet. In einem 9-Runden-Turnier sind das 5 beschleunigte Runden.<sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Rundenzahl im BBP-Code wie C.04.7 (z. B. 9 Runden → 5).<sup class="cite"><a href="#src-13">13</a></sup></p></article>
+        <article class="card"><span class="k">3 · Virtuelle Punkte</span><h3>Erst voll, dann halb</h3><p>Vor der ersten Hälfte der beschleunigten Runden erhalten alle in GA einen virtuellen Siegpunkt; vor den restlichen beschleunigten Runden die Hälfte. In 9 Runden mit Standardwertung 1 / ½ / 0: 1 Punkt in den Runden 1–3, 0,5 in den Runden 4–5.<sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Voll/halb-Verteilung wie C.04.7, aber auf die abweichend gebildete Gruppe A.<sup class="cite"><a href="#src-13">13</a></sup><sup class="cite"><a href="#src-20">20</a></sup></p></article>
+        <article class="card"><span class="k">4 · Pairing-Score</span><h3>Stand + virtuell</h3><p>Der Pairing-Score ist die Summe aus Turnierpunkten und virtuellen Punkten; er bildet die Score-Gruppen und die Brettsortierung. Nach der letzten beschleunigten Runde bleiben keine virtuellen Punkte übrig.<sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge yes">BBP</span>Pairing-Score in BBP.<sup class="cite"><a href="#src-13">13</a></sup></p></article>
+      </div>
+      <div class="callout amber"><strong>Voraussetzung:</strong> Baku gilt nur, wenn Siegpunkte = 2 × Remispunkte und Niederlage = 0 (z. B. 1 / 0,5 / 0). Im Teamwettbewerb mit Spielpunkten als Primärwertung ist Baku nicht anwendbar.<sup class="cite"><a href="#src-9">9</a></sup> Ein THP muss alle FIDE-definierten Beschleunigungen unterstützen; derzeit ist nur Baku definiert.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">11 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s12">
+      <p class="eyebrow"><span class="num">11</span> Minimalumfang</p>
+      <h2 id="s12">Minimal: ein System plus Baku.</h2>
+      <p class="lead">§ 7.1.1(b) verlangt <strong>mindestens ein</strong> FIDE-Swiss-System und <strong>alle</strong> definierten Beschleunigungsmethoden. C.04.7 beschreibt derzeit nur Baku: Ein beliebiges der sechs Systeme plus Baku genügt; Dutch ist keine Vorgabe. Die übrigen THP-Pflichten bleiben.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-8">8</a></sup><sup class="cite"><a href="#src-9">9</a></sup></p>
+      <div class="grid two">
+        <article class="card"><span class="k">Minimal für die Paarung</span><h3>Ein System + Baku</h3><p>Ein aktuelles FIDE-Swiss-System vollständig umsetzen – etwa Dutch (C.04.3) – und Baku (C.04.7) als Beschleunigungsschicht darüberlegen. Damit ist § 7.1.1(b) erfüllt; Baku ist derzeit die einzige FIDE-definierte Methode.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Dutch deckt BBP ab. Baku ist eingebaut, bildet Gruppe A aber nicht C.04.7-konform; vor einem Einsatz korrigieren oder per 250-Zeilen selbst vorgeben.<sup class="cite"><a href="#src-12">12</a></sup><sup class="cite"><a href="#src-13">13</a></sup><sup class="cite"><a href="#src-20">20</a></sup></p></article>
+        <article class="card"><span class="k">Nicht verlangt</span><h3>Weitere Systeme nur bei Bedarf</h3><p>Dubov, Burstein, Lim, Double-Swiss und Swiss Team sind keine Mindestbedingung. Sie werden nur gebraucht, wenn das THP sie anbieten oder für bestimmte Turnierarten deklarieren will – etwa Team- oder Double-Swiss-Turniere.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-8">8</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Weitere Swiss-Systeme sind nicht im BBP-Umfang; Burstein nur in einer alten, nicht endorsten Fassung.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Architekturhinweis · keine FIDE-Vorgabe</span><h3>Beschleunigung als eigene Schicht</h3><p>C.04.7 gilt für jedes Swiss-System, sofern nichts anderes festgelegt ist; Baku setzt Sieg = 2 × Remis voraus. Virtuelle Punkte fließen in den Pairing-Score, der die Score-Gruppen bildet. Eine eigene Schicht (virtuelle Punkte → Pairing-Score → Score-Gruppen) ist eine Entwurfsempfehlung.<sup class="cite"><a href="#src-9">9</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Architekturentscheidung des THP; BBP kapselt Baku in der Engine.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Testbarkeit</span><h3>Gegen PTC und RTG prüfen</h3><p>FIDE verlangt identische Paarungen verschiedener zugelassener THP. Die TEC prüft automatisiert mit Pairings and Tie-Breaks Checker (PTC) und Random Tournament Generator (RTG), unter anderem mit 50.000 Zufallsturnieren; der THP stellt beides bereit, sofern keine TEC-Ausnahme greift.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-1">1</a></sup> Für Dutch mit Baku liegt der Testschwerpunkt auf Dutch mit und ohne Baku.</p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP-CLI erzeugt/prüft TRF; TAPC und Nachweise bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Einordnung:</strong> „Referenzsystem“ ist keine FIDE-Kategorie; Dutch ist eines von sechs Systemen. Dutch + Baku ist eine Produktempfehlung. Sie liegt nahe, weil BBP Dutch unterstützt; die Baku-Abweichung in BBP muss dafür behoben werden.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-8">8</a></sup><sup class="cite"><a href="#src-12">12</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">12 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s13">
+      <p class="eyebrow"><span class="num">12</span> Feinwertung</p>
+      <h2 id="s13">Alle Pflicht-Feinwertungen – der Wortlaut ist weit.</h2>
+      <p class="lead">THP § 7.1.1(c) verlangt die korrekte Anwendung aller Feinwertungen aus Mandatory Tie-Breaks.<sup class="cite"><a href="#src-1">1</a></sup> Das Dokument sagt von sich, alle Feinwertungen zu listen, die ein endorsed program implementieren muss.<sup class="cite"><a href="#src-5">5</a></sup></p>
+      <div class="grid three">
+        <article class="card"><span class="k">Nur Einzel</span><span class="codes">DE · BPG · BWG · REP · STD<br>SB · ARO · TPR<br>PTP · APRO · APPO · RTNG</span>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>BBP berechnet keine FIDE-Feinwertungen; die SB-/Buchholz-/Median-Werte der Checkliste sind Burstein-interne Paarungswerte.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Einzel und Teams</span><span class="codes">WIN · WON · PS · TPN<br>BH · AOB · FB · KS</span>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Keine Feinwertungsberechnung in BBP; bleibt THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Nur Teams</span><span class="codes">BC · TBR · BBE · MPvGP<br>EMMSB · EMGSB · EGMSB · EGGSB<br>EDE · EDEBT · EDEBB · EDET · EDEB<br>SSSC</span>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Team-Feinwertungen nicht im BBP-README; bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <p class="small"><strong>Varianten und Optionen:</strong> <code>/Cn</code> Cut n · <code>/Mn</code> Median n · <code>/L±n</code> Koya-Grenze ±n Halbpunkte um 50 % · <code>/Kx</code> SSSC-Normierungsfaktor · <code>/P</code> Forfeit-Partien als gespielt gegen den geplanten Gegner · <code>/F</code> Fore Buchholz · <code>/R</code> umgekehrte Reihenfolge · <code>:MP</code> Matchpunkte · <code>:GP</code> Spielpunkte.<sup class="cite"><a href="#src-5">5</a></sup></p>
+      <div class="callout amber"><span class="offen">offen</span><strong>Muss ein reines Einzel-THP auch Team-Feinwertungen können?</strong> Der Wortlaut verlangt „alle“ gelisteten Feinwertungen und nennt keine ausdrückliche Ausnahme für Programme, die nur Einzelturniere anbieten; die Team-Tabelle steht in derselben Liste.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-5">5</a></sup> Also nicht auf eine Ausnahme verlassen, sondern den Umfang vor einer Zusage mit der FIDE Technical Commission (TEC) klären.<sup class="cite"><a href="#src-3">3</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">13 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s14">
+      <p class="eyebrow"><span class="num">13</span> FIDE-Modus</p>
+      <h2 id="s14">FIDE-Modus: der Zustand, in dem geprüft wird.</h2>
+      <p class="lead">Der FIDE-Modus ist ein impliziter oder expliziter Zustand des THP. In ihm müssen die folgenden FIDE-Funktionen und -Dienste bereitstehen.<sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="grid four">
+        <article class="card"><span class="k">Sprache</span><h3>Englisch</h3><p>Englische Oberfläche plus vollständiges Handbuch oder funktionierende Online-Hilfe.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Oberfläche und Handbuch bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Austausch</span><h3>TRF26</h3><p>Import und Export im aktuellen TRF-Format, abwärtskompatibel mit älteren Formaten.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP liest und schreibt TRF26.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Werkzeuge</span><h3>PTC und RTG</h3><p>Kostenlos öffentlich: Pairings and Tie-Breaks Checker (PTC) und Random Tournament Generator (RTG), sofern die TEC keine Ausnahme gewährt.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>Die BBP-CLI kann prüfen (<code>-c</code>) und Zufallsturniere erzeugen (<code>-g</code>), ersetzt aber keinen PTC für die Feinwertungen. <span class="offen">offen</span>Mit einer externen Engine ist eine TEC-Ausnahme möglich (Folie 16).<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Testumgebung</span><h3>Kontrolliert</h3><p>Eine testbare Umgebung, bei Webanwendungen zum Beispiel eine virtuelle Maschine.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Testumgebung stellt das THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Zusatzfunktionen sind erlaubt.</strong> Manuelle Paarungen, Nicht-FIDE-Feinwertungen oder Nicht-FIDE-Beschleunigungen dürfen enthalten sein, solange sie die Integrität der erklärten FIDE-Systeme nicht beeinträchtigen.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">14 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s15">
+      <p class="eyebrow"><span class="num">14</span> Abgrenzung</p>
+      <h2 id="s15">Zusatzfunktionen im FIDE‑Modus – und was § 7 nicht prüft.</h2>
+      <p class="lead">§ 7 erlaubt zusätzliche Funktionen im FIDE-Modus; sie dürfen die deklarierten FIDE-Systeme nicht beeinträchtigen. Ein eigenes Konformitätsverfahren für Nicht-FIDE-Funktionen beschreibt § 7 nicht.<sup class="cite"><a href="#src-1">1</a></sup></p>
+      <div class="grid three">
+        <article class="card"><span class="k">Erlaubt</span><h3>Zusatzfunktionen</h3><p>Manuelle Paarungen, Nicht-FIDE-Feinwertungen oder Nicht-FIDE-Beschleunigungen können Teil des FIDE-Modus sein, solange sie die Integrität der deklarierten FIDE-Systeme nicht gefährden.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Nicht-FIDE-Funktionen deckt BBP nicht ab.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Prüfung</span><h3>Kein eigener Katalog</h3><p>§ 7 definiert für Nicht-FIDE-Funktionen kein eigenes Konformitäts- oder Zertifizierungsverfahren. Geprüft wird die deklarierte Compliance der FIDE-Systeme im FIDE-Modus.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Nachweis und Verfahren bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">FIDE-gewertetes Turnier</span><h3>C.04.2 bleibt maßgeblich</h3><p>Nicht-FIDE-Systeme oder -Beschleunigungen brauchen eine vorab bei der Qualification Commission (QC) eingereichte schriftliche Beschreibung, deren vorläufige Genehmigung, Aufnahme in die Ausschreibung und Vorstellung vor Turnierstart. Der Chief Arbiter meldet das offizielle FIDE-System und die Beschleunigung oder die temporären QC-Genehmigungen.<sup class="cite"><a href="#src-7">7</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Die QC-Genehmigung holen Veranstalter bzw. Chief Arbiter ein, nicht das THP; BBP spielt dabei keine Rolle.<sup class="cite"><a href="#src-7">7</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout amber"><strong>Nicht verwechseln:</strong> „Nicht-FIDE-Funktion“ heißt nicht „außerhalb des FIDE-Modus“. Der FIDE-Modus kann solche Funktionen enthalten, wenn die FIDE-Systeme integer bleiben.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">15 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s16">
+      <p class="eyebrow"><span class="num">15</span> Ausnahmen</p>
+      <h2 id="s16">Ausnahmen – drei Stellen, drei Kontexte.</h2>
+      <p class="lead">Drei Ausnahmen in drei Kontexten: THP-Definition (Plattform), öffentliche Prüfwerkzeuge im FIDE-Modus und Prüfung einer externen Engine. Keine ist eine allgemeine Freistellung.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-3">3</a></sup></p>
+      <div class="grid three">
+        <article class="card tall">
+          <span class="k">§ 7 · Kontext: Betriebssystem</span>
+          <h3>Anderes Betriebssystem oder Online-Plattform</h3>
+          <p>„Exceptions may be made for applications running on other operating systems or online platforms.“ Das ist eine Ermessensausnahme („may“) – kein Automatismus und kein Anspruch.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p><strong>Kontext:</strong> § 7 verlangt ein handelsübliches Betriebssystem. Die Ausnahme betrifft diese Plattformhürde – etwa eine Web-App.<sup class="cite"><a href="#src-1">1</a></sup> Für Web-Programme gilt § 7.1.3(d) weiter: kontrollierte Testumgebung, z. B. eine virtuelle Maschine.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p><span class="offen">offen</span>Ob sie nur die Plattformhürde lockert oder mehr, sagt der Wortlaut nicht; vorab mit der TEC klären.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Plattformfrage des THP; BBP ist nur die Engine.<sup class="cite"><a href="#src-12">12</a></sup></p>
+        </article>
+        <article class="card tall">
+          <span class="k">§ 7.1.3(c) · Kontext: FIDE-Modus</span>
+          <h3>TEC-Ausnahme von PTC und RTG</h3>
+          <p>Im FIDE-Modus müssen Pairings and Tie-Breaks Checker (PTC) und Random Tournament Generator (RTG) öffentlich und kostenlos verfügbar sein – „unless exempted by TEC“.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p><strong>Kontext:</strong> Es geht um die Bereitstellungspflicht der Prüfwerkzeuge – nicht um die Pairing- und Feinwertungsregeln. § 7.1.3(c) verweist für mögliche Gründe auf das TEC Manual.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p>Das TEC Manual nennt als einzigen möglichen Grund eine externe Pairing- und Feinwertungs-Engine, die bereits in einem anderen FIDE-akzeptierten THP integriert ist (§ 3.9.4; siehe rechts).<sup class="cite"><a href="#src-3">3</a></sup> Keine Ausnahme von der Pflicht, das deklarierte Swiss-System und die Feinwertungen korrekt umzusetzen.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP ist eine Engine, kein vollständiges THP. <span class="offen">offen</span>Ob die PTC-/RTG-Pflicht bei einer BBP-Integration entfällt, hängt von der Ausnahme rechts ab und entscheidet die TEC.<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p>
+        </article>
+        <article class="card tall">
+          <span class="k">TEC Manual § 3.9.4 · Kontext: Engine-Prüfung</span>
+          <h3>Möglicher Grund: externe Pairing-Engine</h3>
+          <p>Eine TEC-Ausnahme ist möglich, wenn das THP eine externe Pairing- und Feinwertungs-Engine nutzt, die bereits in einem anderen FIDE-akzeptierten THP integriert ist.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p><strong>Voraussetzung:</strong> TEC-Vertreter müssen Zugang zu den Eingabedateien der Engine haben – möglichst auch zu den zurückgegebenen Dateien. Das ist der einzige im TEC Manual 1.24 genannte Grund; weitere Kriterien nennt es nicht.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p>Das ist eine mögliche Begründung für die Ausnahme nach § 7.1.3(c), keine weitere automatische Freistellung.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP ist eine mögliche externe Engine. <span class="offen">offen</span>Ob BBP derzeit in einem FIDE-akzeptierten THP mit gültiger TAPC steckt (siehe Folie 17), ist nicht belegt; die TEC entscheidet im Einzelfall.<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup><sup class="cite"><a href="#src-14">14</a></sup></p>
+        </article>
+      </div>
+      <footer><span>THP-Anforderungen</span><span class="fine">16 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s17">
+      <p class="eyebrow"><span class="num">16</span> BBP Pairings</p>
+      <h2 id="s17">Was eine BBP-Integration übernimmt – und was nicht.</h2>
+      <p class="lead">BBP Pairings ist eine Engine für Swiss-Paarungen, kein vollständiges Turnierverwaltungsprogramm.<sup class="cite"><a href="#src-12">12</a></sup> Die Integration ersetzt daher weder das THP noch die FIDE-Zulassung.</p>
+      <div class="grid two">
+        <article class="card"><span class="k">Mit BBP abgedeckt oder unterstützt</span><h3>Was die Engine mitbringt</h3>
+          <ul>
+            <li><strong>Dutch:</strong> 2025-Regeln, gültig 2026.<sup class="cite"><a href="#src-12">12</a></sup><span class="bbp-badge bbp-inline">BBP</span></li>
+            <li><strong>Burstein:</strong> nur ältere, laut Projekt fehlerhafte Fassung; nicht FIDE-endorsed.<sup class="cite"><a href="#src-12">12</a></sup><span class="bbp-badge partial bbp-inline">BBP alt</span></li>
+            <li><strong>TRF26:</strong> lesen/schreiben; abwärtskompatibel zum JaVaFo-Format TRF(bx). Freipunkte und variable Punkte für Hängepartien werden nicht unterstützt.<sup class="cite"><a href="#src-12">12</a></sup><span class="bbp-badge partial bbp-inline">BBP teilweise</span></li>
+            <li><strong>Baku:</strong> automatisch per Typcode <code>FIDE_DUTCH_BAKU</code> (Zeile 192) oder manuell per 250-/XXA-Zeilen; prüft Sieg = 2 × Remis. Gruppe A ist zu klein, wenn ⌈N/2⌉ ungerade ist (offenes Issue). Das README erwähnt Baku nicht.<sup class="cite"><a href="#src-13">13</a></sup><sup class="cite"><a href="#src-20">20</a></sup><span class="bbp-badge partial bbp-inline">BBP abweichend</span></li>
+            <li><strong>CLI:</strong> <code>-c</code> prüft, <code>-p</code> paart, <code>-g</code> erzeugt ein Zufallsturnier; <code>-l</code> liefert eine Checkliste. Deren Sonneborn-Berger-, Buchholz- und Median-Werte sind Burstein-interne Paarungswerte, keine FIDE-Feinwertungen.<sup class="cite"><a href="#src-12">12</a></sup><span class="bbp-badge bbp-inline">BBP-CLI</span></li>
+          </ul>
+        </article>
+        <article class="card"><span class="k">Beim THP bleibt</span><h3>Was die Engine nicht ersetzt</h3>
+          <ul>
+            <li>Spieler- und Turnierverwaltung, Startrang/TPN, Late Entries und Punkteführung.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-7">7</a></sup><span class="bbp-badge none bbp-inline">ohne BBP</span></li>
+            <li>FIDE-Modus: englische Oberfläche, Handbuch, öffentliche PTC-/RTG-Pflicht (sofern keine TEC-Ausnahme) und kontrollierte Testumgebung.<sup class="cite"><a href="#src-1">1</a></sup><span class="bbp-badge none bbp-inline">ohne BBP</span></li>
+            <li>Vollständige Pflicht-Feinwertungen samt Varianten.<sup class="cite"><a href="#src-5">5</a></sup><span class="bbp-badge none bbp-inline">ohne BBP</span></li>
+            <li>Antrag, Nachweise und Verantwortung für die TAPC.<sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-3">3</a></sup><span class="bbp-badge none bbp-inline">ohne BBP</span></li>
+          </ul>
+        </article>
+      </div>
+      <div class="callout green"><strong>TEC-Ausnahme für externe Engines:</strong> möglich, wenn die Engine bereits in einem anderen FIDE-akzeptierten THP integriert ist; die TEC braucht Zugriff auf Eingabe- und möglichst Ausgabedateien.<sup class="cite"><a href="#src-3">3</a></sup> Die FIDE-Liste führt SwissSys mit der Pairing-Engine bbpPairings (Endorsement Minsk, April 2018). Das ist eine Zulassung von SwissSys, keine THP-Zulassung für BBP selbst.<sup class="cite"><a href="#src-14">14</a></sup> <span class="offen">offen</span>Die Liste stammt aus dem alten Verfahren (Dokument von 2020, zuletzt 2023 geändert). Ob SwissSys im aktuellen Acceptance Cycle eine gültige TAPC hat, ist nicht belegt.<sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-14">14</a></sup> Version und Voraussetzungen mit der TEC klären.</div>
+      <footer><span>THP-Anforderungen</span><span class="fine">17 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s18">
+      <p class="eyebrow"><span class="num">17</span> Akzeptanzstufen</p>
+      <h2 id="s18">Welche Stufe braucht dein Turnier?</h2>
+      <p class="lead">Die FIDE unterscheidet Turniere nach L1, L2 und L3; davon hängt ab, welche Akzeptanzstufe ein THP braucht.<sup class="cite"><a href="#src-10">10</a></sup></p>
+      <div class="grid three">
+        <article class="card tall"><span class="k">L1 · Offizielle FIDE-Events</span><h3>Endorsed vorgeschrieben</h3><p>World Championships, Olympiade, Kontinentalmeisterschaften und Ähnliches.<sup class="cite"><a href="#src-10">10</a></sup> Endorsed ist Pflicht, sofern der FIDE Council keine Ausnahme gewährt. Gibt es mehrere Endorsed, wählt der Organisator; gibt es keins, darf jedes Accepted genutzt werden.<sup class="cite"><a href="#src-2">2</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stufe gilt fürs gesamte THP; BBP-Integration allein erreicht sie nicht.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card tall"><span class="k">L2 · Titel und Normen</span><h3>Endorsed empfohlen</h3><p>Turniere, in denen FIDE-Titel und Titel-Normen nach B.01 verdient werden können.<sup class="cite"><a href="#src-10">10</a></sup> Endorsed ist empfohlen, Accepted toleriert.<sup class="cite"><a href="#src-2">2</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stufe gilt fürs gesamte THP; BBP-Integration allein erreicht sie nicht.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card tall"><span class="k">L3 · FIDE-gewertet</span><h3>Abgestuft</h3><p>FIDE-Ratingturniere nach B.02.<sup class="cite"><a href="#src-10">10</a></sup> Endorsed und Accepted sind empfohlen, Self-Declared Compliant toleriert; der Chief Arbiter kann Ausrüstung ohne die vorgeschriebene Akzeptanzstufe genehmigen.<sup class="cite"><a href="#src-2">2</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Stufe gilt fürs gesamte THP; BBP-Integration allein erreicht sie nicht.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Status kurz erklärt:</strong> Accepted heißt: gültige TAPC für die aktuelle Version. Endorsed heißt zusätzlich: FEAP-Vereinbarung mit der FIDE.<sup class="cite"><a href="#src-2">2</a></sup></div>
+      <p class="small"><span class="offen">offen</span><strong>Software-Hinweis:</strong> „Self-Declared Compliant“ beruht auf der SDPC; die Spannung zwischen § 6.2 und der TAPC-Praxis für Software ist mit der TEC zu klären.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-2">2</a></sup></p>
+      <footer><span>THP-Anforderungen</span><span class="fine">18 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s19">
+      <p class="eyebrow"><span class="num">18</span> Titel</p>
+      <h2 id="s19">Welche Titel kann man in L2-Turnieren erringen?</h2>
+      <p class="lead">L2 heißt: FIDE-Titel und Titel-Normen nach B.01 sind möglich.<sup class="cite"><a href="#src-10">10</a></sup></p>
+      <div class="grid two">
+        <article class="card"><span class="k">Offene Titel</span><h3>GM, IM, FM, CM</h3><p>Grandmaster (GM), International Master (IM), FIDE Master (FM), Candidate Master (CM).<sup class="cite"><a href="#src-11">11</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Titelvergabe ist FIDE-/Turniersache, nicht BBP.<sup class="cite"><a href="#src-11">11</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Frauentitel</span><h3>WGM, WIM, WFM, WCM</h3><p>Woman Grandmaster (WGM), Woman International Master (WIM), Woman FIDE Master (WFM), Woman Candidate Master (WCM).<sup class="cite"><a href="#src-11">11</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Titelvergabe ist FIDE-/Turniersache, nicht BBP.<sup class="cite"><a href="#src-11">11</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Normen</span><h3>GM, IM, WGM, WIM</h3><p>Diese vier Titel können über Titel-Normen in FIDE-gewerteten Turnieren erworben werden. Eine Norm ist eine Titel-Leistung mit zusätzlichen Auflagen zu Titelträgern und Nationalitäten; zusätzlich ist ein Rating von GM ≥ 2500, IM ≥ 2400, WGM ≥ 2300, WIM ≥ 2200 nachzuweisen.<sup class="cite"><a href="#src-11">11</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Titelvergabe ist FIDE-/Turniersache, nicht BBP.<sup class="cite"><a href="#src-11">11</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Rating und Direkttitel</span><h3>FM, CM, WFM, WCM</h3><p>Ratingweg: FM ≥ 2300, CM ≥ 2200, WFM ≥ 2100, WCM ≥ 2000 – für Wertungen ab 1. Juli 2017 mit mindestens 30 gewerteten Partien. Dieser Weg hängt an der Wertungszahl, nicht an einem einzelnen L2-Turnier.<sup class="cite"><a href="#src-11">11</a></sup> Direkttitel werden für bestimmte Ergebnisse in Meisterschaften vergeben; die Tabelle für Direkttitel ab 1. Januar 2026 ist auf der B.01-Seite verlinkt.<sup class="cite"><a href="#src-11">11</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Titelvergabe ist FIDE-/Turniersache, nicht BBP.<sup class="cite"><a href="#src-11">11</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>Nicht automatisch:</strong> Ob ein konkretes L2-Turnier eine Norm ermöglicht, hängt von seinen Bedingungen und den Vorgaben in B.01 ab.<sup class="cite"><a href="#src-11">11</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">19 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s20">
+      <p class="eyebrow"><span class="num">19</span> Prüfung</p>
+      <h2 id="s20">Vom Selbsttest zur TAPC.</h2>
+      <ol class="steps">
+        <li class="step"><strong>Registrieren</strong><span>Als Hersteller über die TEC-Onlineformulare registrieren.<sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-3">3</a></sup></span></li>
+        <li class="step"><strong>Selbst prüfen</strong><span>Anforderungen und Verification Checklist (VCL) durchgehen.<sup class="cite"><a href="#src-3">3</a></sup></span></li>
+        <li class="step"><strong>SDPC</strong><span>Self-Declaration of Product Compliance einreichen.<sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-3">3</a></sup></span></li>
+        <li class="step"><strong>TAPC</strong><span>TEC testet; mindestens drei Testende prüfen die exakte Endversion. Erteilt wird die TAPC erst nach Freigabe durch den FIDE Council.<sup class="cite"><a href="#src-2">2</a></sup></span></li>
+        <li class="step"><strong>Endorsement</strong><span>TAPC plus separate kommerzielle Vereinbarung mit der FIDE.<sup class="cite"><a href="#src-2">2</a></sup></span></li>
+      </ol>
+      <div class="grid four">
+        <article class="card"><span class="k">Erstes System</span><h3>Unterkomitee</h3><p>Vierköpfiges TEC-Unterkomitee, Bericht innerhalb von neun Monaten.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>TEC-Verfahren; BBP ist nicht beteiligt.<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Bestehendes System</span><h3>PTC und RTG</h3><p>Verifikation mit PTC und RTG eines bereits akzeptierten THP.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP liefert höchstens Engine-Teile; PTC/RTG kommen vom akzeptierten THP.<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Großtest</span><h3>50.000 Turniere</h3><p>Ein externer RTG erzeugt 50.000 Zufallsturniere; der Kandidaten-PTC protokolliert Abweichungen. Mehr als 10 lösen die Widerrufsregeln aus.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Großtest und TAPC-Widerruf liegen bei TEC/THP.<sup class="cite"><a href="#src-3">3</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Eigener RTG</span><h3>Gegenprobe</h3><p>Hat der Kandidat einen eigenen RTG, erzeugt dieser ebenfalls 50.000 Turniere, die mit vorhandenen PTCs geprüft werden.<sup class="cite"><a href="#src-3">3</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge partial">BBP anteilig</span>BBP -g erzeugt TRF-Testturniere; eigener RTG und Nachweis bleiben THP.<sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout"><strong>TAPC ≠ Endorsement.</strong> Die technische Akzeptanz ist Voraussetzung, garantiert aber keine FIDE-Empfehlung. Für Endorsement (FEAP = FIDE Endorsement of Accepted Product) ist zusätzlich eine kommerzielle Vereinbarung nötig, die der FIDE Council genehmigt.<sup class="cite"><a href="#src-2">2</a></sup></div>
+      <p class="small"><span class="offen">offen</span><strong>SDPC bei Software:</strong> Die General Regulations sagen in § 6.2, die SDPC sei nur für Schachausrüstung ohne elektronische Komponenten möglich; § 7.1.1 verlangt für die TAPC aber eine eingereichte SDPC, und das TEC Manual setzt sie voraus. Für Software ist diese Spannung mit der TEC zu klären.<sup class="cite"><a href="#src-2">2</a></sup><sup class="cite"><a href="#src-3">3</a></sup></p>
+      <footer><span>THP-Anforderungen</span><span class="fine">20 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s21">
+      <p class="eyebrow"><span class="num">20</span> Zeitrahmen</p>
+      <h2 id="s21">Neue Regeln kommen mit langem Vorlauf.</h2>
+      <div class="grid two">
+        <article class="card"><span class="k">New Rules Date (NRD)</span><h3>Mindestens 4 Jahre</h3><p>Zwischen zwei Terminen für neue Paarungs- und Feinwertungsregeln liegen mindestens vier Jahre, sofern die FIDE nichts anderes beschließt.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Frist der FIDE – unabhängig von BBP.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Veröffentlichung</span><h3>Mindestens 12 Monate vorher</h3><p>Die neuen Regeln müssen mindestens zwölf Monate vor dem NRD veröffentlicht werden, sofern die FIDE nichts anderes beschließt.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Frist der FIDE – unabhängig von BBP.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">Acceptance Cycle</span><h3>Mindestens 3 Jahre</h3><p>Er beginnt sechs Monate vor dem NRD und endet mit der Veröffentlichung der nächsten Regeln, sofern die TEC nichts anderes beschließt.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Frist der FIDE – unabhängig von BBP.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+        <article class="card"><span class="k">TAPC und Übergang</span><h3>Bis zum nächsten Cycle</h3><p>Eine TAPC gilt bis zum Start des nächsten Acceptance Cycle, sofern sie nicht widerrufen wird. Die Transition Period dauert mindestens ein Jahr ab Beginn dieses Acceptance Cycle.<sup class="cite"><a href="#src-1">1</a></sup></p>
+          <p class="bbp-point"><span class="bbp-badge none">ohne BBP</span>Frist der FIDE – unabhängig von BBP.<sup class="cite"><a href="#src-1">1</a></sup><sup class="cite"><a href="#src-12">12</a></sup></p></article>
+      </div>
+      <div class="callout green"><strong>Für die Praxis:</strong> Wer eine neue Engine oder ein neues THP zulassen will, sollte den Acceptance Cycle (Beginn sechs Monate vor dem NRD) und die Veröffentlichung der neuen Regeln einplanen, nicht nur das Inkrafttreten. Ein THP mit einer vor dem NRD erteilten TAPC darf sofort genutzt werden, wenn die Pairing Controller alle Beteiligten informieren.<sup class="cite"><a href="#src-1">1</a></sup></div>
+      <footer><span>THP-Anforderungen</span><span class="fine">21 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s22">
+      <p class="eyebrow"><span class="num">21</span> Quellen · 1 / 2</p>
+      <h2 id="s22">Wo die Regeln stehen.</h2>
+      <ol class="refs">
+        <li id="src-1"><a class="ref-title" href="https://handbook.fide.com/chapter/ChessEquipmentWithElectronicComponenets032026">FIDE-Handbuch, 03. Chess Equipment with Electronic Components, Abschnitt 7: Tournament Handler Programs</a><span class="ref-desc">Verbindliche THP-Anforderungen, gültig ab 1. März 2026 (§ 7.1–7.3).</span></li>
+        <li id="src-2"><a class="ref-title" href="https://handbook.fide.com/chapter/GeneralRulesAndRegulations032026">FIDE-Handbuch, General Rules and Regulations</a><span class="ref-desc">TAPC, Endorsement und Nutzung nach L1–L3 (§ 7–8), gültig ab 1. März 2026.</span></li>
+        <li id="src-3"><a class="ref-title" href="https://tec.fide.com/wp-content/uploads/2026/03/FIDE-TEC-Manual-01.24.pdf">FIDE TEC Manual 1.24 (PDF)</a><span class="ref-desc">Verfahren, PTC-/RTG-Tests und TEC-Ausnahme für externe Engines (§ 3.9.4).</span></li>
+        <li id="src-4"><a class="ref-title" href="https://handbook.fide.com/files/handbook/TRF26.pdf">Annexure A – TRF26: Tournament Report File Format (PDF)</a><span class="ref-desc">Offizielle, in § 7 verlinkte Fassung (Council 12.05.2025, angewendet ab 01.09.2025): Spielerzeile, R-/P-Legende, Pflichtfelder, 250-Zeilen. Die früher zitierte TEC-Datei von 04/2025 ist ein Entwurf.</span></li>
+        <li id="src-5"><a class="ref-title" href="https://handbook.fide.com/files/handbook/MTB26.pdf">Annexure B – MTB26: Mandatory Tie-Breaks (PDF)</a><span class="ref-desc">Offizielle, in § 7 verlinkte Fassung. Die früher zitierte TEC-Datei von 04/2025 ist eine ältere TRF25-Fassung ohne STD, RTNG, TPN und /R.</span></li>
+        <li id="src-6"><a class="ref-title" href="https://handbook.fide.com/chapter/C0401202507">C.04.1 Basic Rules for Swiss Systems</a><span class="ref-desc">Gemeinsame Grundregeln, gültig ab 1. Februar 2026.</span></li>
+        <li id="src-7"><a class="ref-title" href="https://handbook.fide.com/chapter/GeneralHandlingRulesForSwissTournaments202602">C.04.2 General Handling Rules for Swiss Tournaments</a><span class="ref-desc">Startrang, TPN, Late Entries, Paarung und Veröffentlichung, gültig ab 1. Februar 2026.</span></li>
+        <li id="src-8"><span class="ref-title">FIDE-Swiss-Systeme C.04.3–C.04.6</span><span class="ref-desc"><a href="https://handbook.fide.com/chapter/C0403202602">Dutch</a> · <a href="https://handbook.fide.com/chapter/C040401202602">Dubov</a> · <a href="https://handbook.fide.com/chapter/C040402202602">Burstein</a> · <a href="https://handbook.fide.com/chapter/C040403202602">Lim</a> · <a href="https://handbook.fide.com/chapter/DoubleSwissSystem202602">Double-Swiss</a> · <a href="https://handbook.fide.com/chapter/SwissTeamPairingSystem202602">Swiss Team</a>, jeweils gültig ab 1. Februar 2026.</span></li>
+      </ol>
+      <p class="small">Alle Quellen abgerufen am 31. Dezember 2026. Die roten Zahlen im Deck verlinken auf diese Liste.</p>
+      <footer><span>THP-Anforderungen</span><span class="fine">22 / 23</span></footer>
+    </section>
+
+    <section class="slide" aria-labelledby="s23">
+      <p class="eyebrow"><span class="num">22</span> Quellen · 2 / 2</p>
+      <h2 id="s23">Weitere Belege und BBP-Quellen.</h2>
+      <ol class="refs second" start="9">
+        <li id="src-9"><a class="ref-title" href="https://handbook.fide.com/chapter/C0407202602">C.04.7 FIDE-approved Accelerated Systems</a><span class="ref-desc">Baku Acceleration Method, gültig ab 1. Februar 2026.</span></li>
+        <li id="src-10"><a class="ref-title" href="https://handbook.fide.com/files/handbook/Competition_Rules.pdf">C.05 General Regulations for Competitions (PDF)</a><span class="ref-desc">L1–L3 (§ 1.2), Berger-Tabellen für Rundenturniere (§ 5.1) und Rückzug (§ 6.6–6.7).</span></li>
+        <li id="src-11"><a class="ref-title" href="https://handbook.fide.com/chapter/B012024">B.01 FIDE Title Regulations</a><span class="ref-desc">Titelarten und Vergabe, gültig ab 1. Januar 2024.</span></li>
+        <li id="src-12"><a class="ref-title" href="https://github.com/BieremaBoyzProgramming/bbpPairings/blob/master/README.txt">BBP Pairings – README</a><span class="ref-desc">Engine-Umfang, TRF26-Grenzen, Dutch/Burstein, XXA-Beschleunigungswerte, CLI und Checkliste (Baku wird im README nicht erwähnt).</span></li>
+        <li id="src-13"><a class="ref-title" href="https://github.com/BieremaBoyzProgramming/bbpPairings/blob/master/src/fileformats/trf.cpp">BBP Pairings – src/fileformats/trf.cpp</a><span class="ref-desc">Quellcode zu Baku-Beschleunigung (<code>applyBakuAcceleration</code>, Typcode 192) sowie 250-/XXA-Verarbeitung.</span></li>
+        <li id="src-14"><a class="ref-title" href="https://handbook.fide.com/files/handbook/C04Annex3_FEP22.pdf">FIDE Endorsed Programs (C04 Annex 3, FEP22, PDF)</a><span class="ref-desc">Listet SwissSys mit Pairing-Engine bbpPairings (Endorsement Minsk, April 2018).</span></li>
+        <li id="src-15"><a class="ref-title" href="https://schachbund.de/wertungsordnung-1-allgemeine-uebersicht/articles/wertungsordnung-11-ziel-und-berechnungsgrundlagen-des-wertungssystems.html">DSB Wertungsordnung 1.1</a><span class="ref-desc">DWZ als Indikator für Spielstärke.</span></li>
+        <li id="src-16"><a class="ref-title" href="https://schachbund.de/turnierdetails/hennefer-elo-sommeropen-2026.html">DSB: Hennefer Elo-Sommeropen 2026</a><span class="ref-desc">Beispiel für eine turnierbezogene TWZ (höherer Wert aus Elo und DWZ).</span></li>
+        <li id="src-17"><a class="ref-title" href="https://handbook.fide.com/chapter/B022024">B.02 FIDE Rating Regulations</a><span class="ref-desc">Wertung von Turnieren, gültig ab 1. März 2024; keine Beschränkung auf Swiss.</span></li>
+        <li id="src-18"><span class="ref-title">swissly: packages/jobs/src/lib/ratings-sources.ts; apps/cron-ratings-sync/src/workflow.ts</span><span class="ref-desc">FIDE_SOURCE lädt <code>players_list.zip</code> von ratings.fide.com; der Cron-Workflow importiert <code>players_list_foa.txt</code> in die Datenbank.</span></li>
+        <li id="src-19"><a class="ref-title" href="https://ratings.fide.com/download_lists.phtml">FIDE Ratinglisten-Download</a><span class="ref-desc">Öffentliche Dateien u. a. als <code>players_list.zip</code> und <code>players_list_xml.zip</code> (TXT/XML).</span></li>
+        <li id="src-20"><a class="ref-title" href="https://github.com/BieremaBoyzProgramming/bbpPairings/issues/51">BBP Pairings – Issue #51 (offen, 27.11.2026)</a><span class="ref-desc">Meldet, dass BBP bei Baku Gruppe A mit ⌈N/2⌉ statt 2 × ⌈N/4⌉ bildet; deckt sich mit <code>trf.cpp</code> (Release v6.0.0 und master).</span></li>
+      </ol>
+      <p class="small">Hinweis: Die BBP-Angaben beziehen sich auf das öffentliche README, den Quellcode und Issue #51; sie sind keine FIDE-Zulassung. Maßgeblich sind die FIDE-Dokumente und eine Klärung mit der TEC.</p>
+      <footer><span>THP-Anforderungen</span><span class="fine">23 / 23</span></footer>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll(".slide")];
+      function update() {
+        const y = window.scrollY;
+        const max = document.documentElement.scrollHeight - innerHeight;
+        document.documentElement.style.setProperty("--progress", max ? (y / max).toFixed(4) : 0);
+      }
+      addEventListener("scroll", update, { passive: true });
+      addEventListener("resize", update);
+      update();
+      addEventListener("keydown", (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const down = ["ArrowDown", "ArrowRight", "PageDown", " "].includes(event.key);
+        const up = ["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key);
+        if (event.key === "Home") { event.preventDefault(); slides[0].scrollIntoView(); return; }
+        if (event.key === "End") { event.preventDefault(); slides.at(-1).scrollIntoView(); return; }
+        if (!down && !up) return;
+        event.preventDefault();
+        const current = slides.findIndex((s) => Math.abs(s.getBoundingClientRect().top) < 30);
+        const base = current === -1 ? (down ? -1 : slides.length) : current;
+        const next = Math.max(0, Math.min(slides.length - 1, base + (down ? 1 : -1)));
+        slides[next].scrollIntoView({ behavior: "smooth" });
+      });
+    })();
+  </script>
+</body>
+</html>
