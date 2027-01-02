@@ -1120,7 +1120,6 @@
           <dl class="settings-list">
             <div class="settings-row"><dt>Bedenkzeit</dt><dd>90 Min. + 30 Sek./Zug</dd></div>
             <div class="settings-row"><dt>Karenzzeit</dt><dd>15 Minuten</dd></div>
-            <div class="settings-row"><dt>Punkte</dt><dd>Sieg 1 · Remis ½ · Niederlage 0</dd></div>
             <div class="settings-row"><dt>Standard-Bye</dt><dd>½ Punkt (aus swissly, nicht änderbar)</dd></div>
             <div class="settings-row"><dt>Wunsch-Bye</dt><dd>½ Punkt (aus swissly, nicht änderbar)</dd></div>
             <div class="settings-row"><dt>Ratingliste</dt><dd>FIDE-Liste 01.01.2027</dd></div>
