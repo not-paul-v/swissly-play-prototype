@@ -42,7 +42,6 @@
     actionPopover: null,
     prompt: null,
     skipReview: isC,
-    cCardStandingsExpanded: false,
     entryTimer: null,
   };
 
@@ -461,7 +460,6 @@
     variantState.actionPopover = null;
     variantState.prompt = null;
     variantState.skipReview = isC;
-    variantState.cCardStandingsExpanded = false;
     window.clearTimeout(variantState.entryTimer);
     closePopover();
     closeCActionMenu();
@@ -695,12 +693,9 @@
     return {
       count: rows.length,
       html: rows
-        .map((row, index) => {
-          const isExtra =
-            options.collapseAfter != null && index >= options.collapseAfter;
-          const isHiddenExtra = isExtra && !variantState.cCardStandingsExpanded;
-          return `
-            <tr${isExtra ? ' data-pv-more-row' : ""}${isHiddenExtra ? " hidden" : ""}>
+        .map(
+          (row, index) => `
+            <tr>
               <td class="num-cell">${index + 1}</td>
               <td class="num-cell standing-startno">${startNumbers.get(row.player.name) ?? "–"}</td>
               <td class="standing-name-cell">
@@ -716,8 +711,8 @@
               <td class="num-cell standing-points">${formatPoints(row.points)}</td>
               <td class="num-cell">${formatPoints(row.buchholz)}</td>
             </tr>
-          `;
-        })
+          `,
+        )
         .join(""),
     };
   }
@@ -2007,84 +2002,6 @@
     });
   }
 
-  function syncCCardStandingsExpanded(card) {
-    const expanded = variantState.cCardStandingsExpanded;
-    $$("[data-pv-more-row]", card).forEach((row) => {
-      row.hidden = !expanded;
-    });
-    const toggle = $("[data-pv-card-standings-toggle]", card);
-    if (!toggle) return;
-    toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    const label = $(".pv-card-standings-toggle-label", toggle);
-    if (label) {
-      label.textContent = expanded
-        ? "Weniger anzeigen"
-        : `Alle ${toggle.dataset.pvTotalRows ?? ""} Spieler:innen anzeigen`;
-    }
-  }
-
-  function renderCardStandings(card, group) {
-    let section = card.querySelector(".pv-card-standings");
-    if (!section) {
-      section = document.createElement("section");
-      section.className = "pv-card-standings";
-      const body = card.querySelector(".group-phase-body");
-      if (body) body.insertAdjacentElement("afterend", section);
-      else card.appendChild(section);
-    }
-    const upToRound = getStandingsUpToRound(group);
-    const roundLabelText =
-      upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
-    const { count, html } = standingsTableRowsMarkup(group, upToRound, {
-      collapseAfter: 5,
-      emptyText: "Noch keine Teilnehmer.",
-    });
-    const expanded = variantState.cCardStandingsExpanded;
-    const tableId = `pv-card-standings-rows-${groupIdOf(group)}`;
-    section.setAttribute("aria-labelledby", `pv-card-standings-title-${groupIdOf(group)}`);
-    section.innerHTML = `
-      <div class="pv-card-standings-head">
-        <h3 id="pv-card-standings-title-${groupIdOf(group)}">Rangliste</h3>
-        <span>${roundLabelText} · Wertung: Buchholz</span>
-      </div>
-      <div class="participants-card standings-card pv-card-standings-card">
-        <table>
-          <caption class="sr-only">Rangliste Gruppe ${esc(group.name)}</caption>
-          <thead>
-            <tr>
-              <th class="num-cell">Rg.</th>
-              <th class="num-cell" data-pv-start-col title="Startnummer">Startnr.</th>
-              <th>Name</th>
-              <th class="num-cell" data-pv-rating-col title="Wertungszahl (Elo)">Elo</th>
-              <th class="num-cell">Pkt.</th>
-              <th class="num-cell" title="Buchholz: Summe der Punkte der Gegner">Buchholz</th>
-            </tr>
-          </thead>
-          <tbody id="${tableId}">${html}</tbody>
-        </table>
-      </div>
-      ${
-        count > 5
-          ? `
-            <button
-              class="pv-card-standings-toggle"
-              type="button"
-              data-pv-card-standings-toggle
-              data-pv-total-rows="${count}"
-              aria-expanded="${expanded ? "true" : "false"}"
-              aria-controls="${tableId}"
-            >
-              <span class="pv-card-standings-toggle-label">${
-                expanded ? "Weniger anzeigen" : `Alle ${count} Spieler:innen anzeigen`
-              }</span>
-              ${icons.chevron}
-            </button>
-          `
-          : ""
-      }
-    `;
-  }
-
   function decorateCDashboard(group) {
     if (!isC || currentScreen !== "cockpit") return;
     const card = $("#cockpit-card-open");
@@ -2149,7 +2066,6 @@
       round2Button.dataset.action = "report";
       round2Button.hidden = false;
     }
-    renderCardStandings(card, group);
   }
 
   window.renderCockpitGroups = function renderCockpitGroupsVariant() {
@@ -3035,13 +2951,6 @@
   );
 
   document.addEventListener("click", (event) => {
-    const cardStandingsToggle = event.target.closest("[data-pv-card-standings-toggle]");
-    if (isC && cardStandingsToggle) {
-      const card = cardStandingsToggle.closest(".group-phase-card");
-      variantState.cCardStandingsExpanded = !variantState.cCardStandingsExpanded;
-      if (card) syncCCardStandingsExpanded(card);
-      return;
-    }
     const flowButton = event.target.closest("[data-pv-flow-mode]");
     if (flowButton) {
       setFlowMode(flowButton.dataset.pvFlowMode);
