@@ -15,6 +15,8 @@
 
   const icons = {
     list: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>`,
+    table: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`,
+    sparkles: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3.5 12.7 8l4.5 1.7-4.5 1.7L11 16l-1.7-4.6L4.8 9.7 9.3 8 11 3.5Z"/><path d="M18.5 14.5 19.3 16.7 21.5 17.5 19.3 18.3 18.5 20.5 17.7 18.3 15.5 17.5 17.7 16.7 18.5 14.5Z" opacity=".75"/></svg>`,
     info: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`,
     actions: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>`,
     userPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>`,
@@ -41,6 +43,7 @@
     prompt: null,
     skipReview: isC,
     progressVariant: "steps",
+    cCardStandingsExpanded: false,
     entryTimer: null,
   };
 
@@ -118,14 +121,17 @@
     return variantResultOptions
       .map((option) => {
         const active = (selectedResult ?? "") === option.code ? " active" : "";
+        const description = esc(option.description);
         return `
-          <button class="special-option pv-special-option${active}" data-result="${option.code}" type="button" role="menuitem">
-            <span class="special-option-code">${esc(resultLabel(option.code))}</span>
-            <span class="pv-special-text">
-              <span class="special-option-label">${esc(option.label)}</span>
-              <span class="special-option-desc">${esc(option.description)}</span>
-            </span>
-          </button>
+          <div class="pv-special-item" role="none">
+            <button class="special-option pv-special-option${active}" data-result="${option.code}" type="button" role="menuitem">
+              <span class="special-option-code">${esc(resultLabel(option.code))}</span>
+              <span class="pv-special-text">
+                <span class="special-option-label">${esc(option.label)}</span>
+              </span>
+            </button>
+            <span class="pv-special-info" role="img" tabindex="0" aria-label="Erklärung: ${description}" data-tooltip="${description}">${icons.info}</span>
+          </div>
         `;
       })
       .join("");
@@ -442,6 +448,10 @@
       createRoundInfo(index + 1),
     );
     protoState.entryMode = "inline";
+    protoState.pairingView =
+      new URLSearchParams(window.location.search).get("pairview") === "list"
+        ? "list"
+        : "chessresults";
     variantState.bSidebarPanel = "actions";
     variantState.bSidebarMode = "collapsible";
     variantState.bSidebarCollapsed = true;
@@ -450,6 +460,7 @@
     variantState.prompt = null;
     variantState.skipReview = isC;
     variantState.progressVariant = "steps";
+    variantState.cCardStandingsExpanded = false;
     window.clearTimeout(variantState.entryTimer);
     closePopover();
     closeCActionMenu();
@@ -614,6 +625,52 @@
     return completed;
   }
 
+  function standingsTableRowsMarkup(group, upToRound, options = {}) {
+    const maxEntryRound = Math.max(1, upToRound);
+    const rows = computeStandings(group, upToRound).filter(
+      (row) => (row.player.entryRound ?? 1) <= maxEntryRound,
+    );
+    if (!rows.length) {
+      return {
+        count: 0,
+        html: `
+          <tr>
+            <td class="ranking-empty" colspan="6">${options.emptyText ?? "Keine Teilnehmer in dieser Gruppe."}</td>
+          </tr>
+        `,
+      };
+    }
+    const startNumbers = getStartNumberMap(group);
+    return {
+      count: rows.length,
+      html: rows
+        .map((row, index) => {
+          const isExtra =
+            options.collapseAfter != null && index >= options.collapseAfter;
+          const isHiddenExtra = isExtra && !variantState.cCardStandingsExpanded;
+          return `
+            <tr${isExtra ? ' data-pv-more-row' : ""}${isHiddenExtra ? " hidden" : ""}>
+              <td class="num-cell">${index + 1}</td>
+              <td class="num-cell standing-startno">${startNumbers.get(row.player.name) ?? "–"}</td>
+              <td class="standing-name-cell">
+                <button
+                  type="button"
+                  class="standing-name player-link"
+                  data-player-name="${escapeHtml(row.player.name)}"
+                  data-player-group="${groupIdOf(group)}"
+                  title="Spieleransicht öffnen"
+                >${escapeHtml(row.player.name)}</button>
+              </td>
+              <td class="num-cell" title="Wertungszahl (Elo)">${escapeHtml(row.player.elo ?? "–")}</td>
+              <td class="num-cell standing-points">${formatPoints(row.points)}</td>
+              <td class="num-cell">${formatPoints(row.buchholz)}</td>
+            </tr>
+          `;
+        })
+        .join(""),
+    };
+  }
+
   window.renderStandingsRows = function renderStandingsRowsVariant(
     tbodyId,
     group,
@@ -625,56 +682,31 @@
       tbodyId === "review-standings-rows"
         ? (requestedRound ?? getStandingsUpToRound(group))
         : getStandingsUpToRound(group);
-    const maxEntryRound = Math.max(1, upToRound);
-    const rows = computeStandings(group, upToRound).filter(
-      (row) => (row.player.entryRound ?? 1) <= maxEntryRound,
-    );
-    if (!rows.length) {
-      tbody.innerHTML = `
-        <tr>
-          <td class="ranking-empty" colspan="5">Keine Teilnehmer in dieser Gruppe.</td>
-        </tr>
-      `;
-      return;
-    }
-    const startNumbers = getStartNumberMap(group);
-    tbody.innerHTML = rows
-      .map(
-        (row, index) => `
-          <tr>
-            <td class="num-cell">${index + 1}</td>
-            <td>
-              <span class="standing-no">${startNumbers.get(row.player.name) ?? ""}</span>
-              <button
-                type="button"
-                class="standing-name player-link"
-                data-player-name="${escapeHtml(row.player.name)}"
-                data-player-group="${groupIdOf(group)}"
-                title="Spieleransicht öffnen"
-              >${escapeHtml(row.player.name)}</button>
-            </td>
-            <td class="num-cell" title="Wertungszahl (Elo)">${escapeHtml(row.player.elo ?? "–")}</td>
-            <td class="num-cell standing-points">${formatPoints(row.points)}</td>
-            <td class="num-cell">${formatPoints(row.buchholz)}</td>
-          </tr>
-        `,
-      )
-      .join("");
+    tbody.innerHTML = standingsTableRowsMarkup(group, upToRound).html;
   };
 
   function setupStandingsColumns() {
     $$("#cockpit-standings .standings-group-card thead tr, #round-review-screen .standings-panel thead tr").forEach(
       (row) => {
-        if (row.querySelector("[data-pv-rating-col]")) return;
+        const rankHeader = row.children[0];
         const nameHeader = row.children[1];
-        if (!nameHeader) return;
-        const th = document.createElement("th");
-        th.className = "num-cell";
-        th.style.width = "46px";
-        th.dataset.pvRatingCol = "";
-        th.title = "Wertungszahl (Elo)";
-        th.textContent = "Elo";
-        nameHeader.insertAdjacentElement("afterend", th);
+        if (!rankHeader || !nameHeader) return;
+        if (!row.querySelector("[data-pv-start-col]")) {
+          const startTh = document.createElement("th");
+          startTh.className = "num-cell";
+          startTh.dataset.pvStartCol = "";
+          startTh.title = "Startnummer";
+          startTh.textContent = "Startnr.";
+          rankHeader.insertAdjacentElement("afterend", startTh);
+        }
+        if (!row.querySelector("[data-pv-rating-col]")) {
+          const ratingTh = document.createElement("th");
+          ratingTh.className = "num-cell";
+          ratingTh.dataset.pvRatingCol = "";
+          ratingTh.title = "Wertungszahl (Elo)";
+          ratingTh.textContent = "Elo";
+          nameHeader.insertAdjacentElement("afterend", ratingTh);
+        }
       },
     );
   }
@@ -1587,6 +1619,7 @@
     if (!body) return;
     if (variantState.bSidebarPanel === "standings") {
       const rows = getStandingsForGroup(group);
+      const startNumbers = getStartNumberMap(group);
       const upToRound = getStandingsUpToRound(group);
       const roundLabelText =
         upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
@@ -1599,7 +1632,7 @@
           <p class="pv-standings-context">Wertung: Buchholz</p>
           <table class="pv-standings-table">
             <thead>
-              <tr><th>Rg.</th><th>Name</th><th class="pv-num" title="Wertungszahl (Elo)">Elo</th><th class="pv-num">Pkt.</th><th class="pv-num">Buchholz</th></tr>
+              <tr><th class="pv-col-rg">Rg.</th><th class="pv-num pv-col-start" title="Startnummer">Startnr.</th><th class="pv-col-name">Name</th><th class="pv-num pv-col-elo" title="Wertungszahl (Elo)">Elo</th><th class="pv-num pv-col-pts">Pkt.</th><th class="pv-num pv-col-buchholz">Buchholz</th></tr>
             </thead>
             <tbody>
               ${
@@ -1608,8 +1641,9 @@
                       .map(
                         (row, index) => `
                           <tr>
-                            <td class="pv-num">${index + 1}</td>
-                            <td>
+                            <td class="pv-num pv-col-rg">${index + 1}</td>
+                            <td class="pv-num pv-col-start">${startNumbers.get(row.player.name) ?? "–"}</td>
+                            <td class="pv-col-name">
                               <button type="button" class="pv-standing-name" data-player-name="${esc(row.player.name)}" data-player-group="open" title="${esc(row.player.name)} · Spieleransicht öffnen">
                                 ${esc(row.player.name)}
                               </button>
@@ -1621,7 +1655,7 @@
                         `,
                       )
                       .join("")
-                  : `<tr><td colspan="5" class="ranking-empty">Noch keine Teilnehmer.</td></tr>`
+                  : `<tr><td colspan="6" class="ranking-empty">Noch keine Teilnehmer.</td></tr>`
               }
             </tbody>
           </table>
@@ -1786,6 +1820,8 @@
         <div class="pv-card-actions-sep"></div>
         <button type="button" role="menuitem" data-pv-action="bye">${icons.bye} Bye registrieren</button>
         <button type="button" role="menuitem" data-pv-action="withdraw">${icons.withdraw} Rückzug registrieren</button>
+        <div class="pv-card-actions-sep"></div>
+        <button type="button" role="menuitem" data-pv-action="correct">${icons.edit} Daten korrigieren</button>
       </div>
     `;
     if (header) {
@@ -1843,6 +1879,136 @@
     if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
 
+  function setupCCardStandingsTabRemoval() {
+    if (!isC) return;
+    const standingsTab = document.getElementById("tab-standings");
+    if (standingsTab?.parentElement) {
+      standingsTab.parentElement.classList.add("pv-tab-hidden");
+    }
+  }
+
+  // ---------- Feature: classic vs. simplified pairings/results view ----------
+  function setupPairingViewFeature() {
+    $$("#pairing-view-switch, #review-pairing-view-switch").forEach((switcher) => {
+      switcher.classList.add("pv-view-switch");
+      const classic = switcher.querySelector('[data-pairing-view="chessresults"]');
+      if (classic) {
+        classic.innerHTML = `${icons.table}<span class="pv-view-label">Klassisch</span>`;
+        classic.title = "Klassische Turniertabelle mit Titeln, Elo und Punkten";
+        classic.setAttribute("aria-label", "Klassisch: Turniertabelle");
+      }
+      const simple = switcher.querySelector('[data-pairing-view="list"]');
+      if (simple) {
+        simple.innerHTML = `
+          <span class="pv-view-sparkle">${icons.sparkles}</span>
+          <span class="pv-view-label">Vereinfacht</span>
+          <span class="pv-view-badge">Neu</span>
+        `;
+        simple.title =
+          "Neu: Vereinfachte Listenansicht – kompakter Überblick für die schnelle Ergebniseingabe";
+        simple.setAttribute("aria-label", "Vereinfacht (neu): Listenansicht");
+      }
+      const label = switcher.closest(".proto-switch-group")?.querySelector(".proto-switch-label");
+      if (label) label.textContent = "Ansicht";
+      if (classic && simple && switcher.firstElementChild === simple) {
+        switcher.append(classic, simple);
+      }
+    });
+    const entryBar = $("#pairing-view-switch")?.closest(".proto-page-switches");
+    if (entryBar && !$(".pv-view-hint", entryBar)) {
+      const hint = document.createElement("span");
+      hint.className = "pv-view-hint";
+      hint.innerHTML = `${icons.sparkles}<span>Neu: Kompakte Liste für schnelle Eingabe</span>`;
+      entryBar.appendChild(hint);
+    }
+  }
+
+  function syncPairingViewFeatureState() {
+    $$(".pv-view-switch button[data-pairing-view]").forEach((button) => {
+      const active = button.dataset.pairingView === protoState.pairingView;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function syncCCardStandingsExpanded(card) {
+    const expanded = variantState.cCardStandingsExpanded;
+    $$("[data-pv-more-row]", card).forEach((row) => {
+      row.hidden = !expanded;
+    });
+    const toggle = $("[data-pv-card-standings-toggle]", card);
+    if (!toggle) return;
+    toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    const label = $(".pv-card-standings-toggle-label", toggle);
+    if (label) {
+      label.textContent = expanded
+        ? "Weniger anzeigen"
+        : `Alle ${toggle.dataset.pvTotalRows ?? ""} Spieler:innen anzeigen`;
+    }
+  }
+
+  function renderCardStandings(card, group) {
+    let section = card.querySelector(".pv-card-standings");
+    if (!section) {
+      section = document.createElement("section");
+      section.className = "pv-card-standings";
+      const body = card.querySelector(".group-phase-body");
+      if (body) body.insertAdjacentElement("afterend", section);
+      else card.appendChild(section);
+    }
+    const upToRound = getStandingsUpToRound(group);
+    const roundLabelText =
+      upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
+    const { count, html } = standingsTableRowsMarkup(group, upToRound, {
+      collapseAfter: 5,
+      emptyText: "Noch keine Teilnehmer.",
+    });
+    const expanded = variantState.cCardStandingsExpanded;
+    const tableId = `pv-card-standings-rows-${groupIdOf(group)}`;
+    section.setAttribute("aria-labelledby", `pv-card-standings-title-${groupIdOf(group)}`);
+    section.innerHTML = `
+      <div class="pv-card-standings-head">
+        <h3 id="pv-card-standings-title-${groupIdOf(group)}">Rangliste</h3>
+        <span>${roundLabelText} · Wertung: Buchholz</span>
+      </div>
+      <div class="participants-card standings-card pv-card-standings-card">
+        <table>
+          <caption class="sr-only">Rangliste Gruppe ${esc(group.name)}</caption>
+          <thead>
+            <tr>
+              <th class="num-cell">Rg.</th>
+              <th class="num-cell" data-pv-start-col title="Startnummer">Startnr.</th>
+              <th>Name</th>
+              <th class="num-cell" data-pv-rating-col title="Wertungszahl (Elo)">Elo</th>
+              <th class="num-cell">Pkt.</th>
+              <th class="num-cell" title="Buchholz: Summe der Punkte der Gegner">Buchholz</th>
+            </tr>
+          </thead>
+          <tbody id="${tableId}">${html}</tbody>
+        </table>
+      </div>
+      ${
+        count > 5
+          ? `
+            <button
+              class="pv-card-standings-toggle"
+              type="button"
+              data-pv-card-standings-toggle
+              data-pv-total-rows="${count}"
+              aria-expanded="${expanded ? "true" : "false"}"
+              aria-controls="${tableId}"
+            >
+              <span class="pv-card-standings-toggle-label">${
+                expanded ? "Weniger anzeigen" : `Alle ${count} Spieler:innen anzeigen`
+              }</span>
+              ${icons.chevron}
+            </button>
+          `
+          : ""
+      }
+    `;
+  }
+
   function decorateCDashboard(group) {
     if (!isC || currentScreen !== "cockpit") return;
     const card = $("#cockpit-card-open");
@@ -1864,6 +2030,7 @@
     const lateBtn = card.querySelector('[data-pv-action="late-entry"]');
     const byeBtn = card.querySelector('[data-pv-action="bye"]');
     const withdrawBtn = card.querySelector('[data-pv-action="withdraw"]');
+    const correctBtn = card.querySelector('[data-pv-action="correct"]');
     const addMode = isRoundOneNotRunning(group);
     if (addBtn) {
       addBtn.hidden = !addMode;
@@ -1884,6 +2051,7 @@
     );
     if (byeBtn) byeBtn.disabled = !canBye;
     if (withdrawBtn) withdrawBtn.disabled = !canWithdraw;
+    if (correctBtn) correctBtn.disabled = !hasAnyCorrectionCandidate(group);
     $$(".group-round-row", card).forEach((row, index) => {
       const roundObj = group.roundInfo[index];
       if (!roundObj) return;
@@ -1903,6 +2071,7 @@
       round2Button.dataset.action = "report";
       round2Button.hidden = false;
     }
+    renderCardStandings(card, group);
   }
 
   window.renderCockpitGroups = function renderCockpitGroupsVariant() {
@@ -1980,6 +2149,7 @@
         ? `Daten korrigieren – Runde ${roundNumber}. ${correctionEffectMessage(group, roundNumber)} Bestätige die Ergebnisse, um zurück zur Prüfung zu gelangen.`
         : "",
     );
+    syncPairingViewFeatureState();
   }
 
   function decorateRoundReviewScreen() {
@@ -2005,6 +2175,7 @@
       reviewStandingsMeta.textContent = `Stand nach Runde ${roundNumber} · Wertung: Buchholz`;
     }
     refreshPrintDropdown("print-results-button", "pv-print-review", group);
+    syncPairingViewFeatureState();
     const completedCorrection = Boolean(correction) && roundObj.status === "completed";
     const label = $("#finish-round-label");
     if (label) {
@@ -2735,6 +2906,13 @@
   );
 
   document.addEventListener("click", (event) => {
+    const cardStandingsToggle = event.target.closest("[data-pv-card-standings-toggle]");
+    if (isC && cardStandingsToggle) {
+      const card = cardStandingsToggle.closest(".group-phase-card");
+      variantState.cCardStandingsExpanded = !variantState.cCardStandingsExpanded;
+      if (card) syncCCardStandingsExpanded(card);
+      return;
+    }
     const flowButton = event.target.closest("[data-pv-flow-mode]");
     if (flowButton) {
       setFlowMode(flowButton.dataset.pvFlowMode);
@@ -2789,6 +2967,8 @@
   setupPlayerDialogMerged();
   setupCFlowToggle();
   setupCActionsMenu();
+  setupCCardStandingsTabRemoval();
+  setupPairingViewFeature();
   setupVariantFlowProgress();
   resetToSwisslyOverview();
   renderScreen();
