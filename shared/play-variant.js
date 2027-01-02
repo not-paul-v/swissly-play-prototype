@@ -774,7 +774,10 @@
         upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
       meta.textContent = `${group.players.length} Teilnehmer · ${stand} · Wertung: Buchholz`;
     });
-    updatePrintDropdown($("#pv-print-standings"), getOpenGroup());
+    const standingsPrintOptions = getPrintOptions(getOpenGroup()).filter(
+      (item) => item.kind === "start" || item.kind === "standings",
+    );
+    updatePrintDropdown($("#pv-print-standings"), getOpenGroup(), standingsPrintOptions);
   };
 
   // ---------- Printouts (hidden behind expandable controls / B sidebar section) ----------
@@ -824,8 +827,8 @@
     ];
   }
 
-  function printOptionsMarkup(group, itemClass = "pv-print-item") {
-    return getPrintOptions(group)
+  function printOptionsMarkup(group, itemClass = "pv-print-item", options = null) {
+    return (options ?? getPrintOptions(group))
       .map(
         (item) => `
           <button
@@ -887,10 +890,10 @@
     return wrap;
   }
 
-  function updatePrintDropdown(root, group) {
+  function updatePrintDropdown(root, group, options = null) {
     if (!root) return;
     const menu = root.querySelector(".pv-print-menu");
-    if (menu) menu.innerHTML = printOptionsMarkup(group, "pv-print-item");
+    if (menu) menu.innerHTML = printOptionsMarkup(group, "pv-print-item", options);
   }
 
   function closeAllPrintMenus() {
