@@ -34,14 +34,13 @@
 
   const variantState = {
     bSidebarPanel: "actions",
-    bSidebarMode: "fixed",
-    bSidebarCollapsed: false,
+    bSidebarMode: "collapsible",
+    bSidebarCollapsed: true,
     correction: null,
     actionPopover: null,
     prompt: null,
-    skipReview: false,
+    skipReview: isC,
     entryTimer: null,
-    autoPublishTimer: null,
   };
 
   // ---------- Result notation & special menu (exactly 8 outcomes) ----------
@@ -443,15 +442,13 @@
     );
     protoState.entryMode = "inline";
     variantState.bSidebarPanel = "actions";
-    variantState.bSidebarMode = "fixed";
-    variantState.bSidebarCollapsed = false;
+    variantState.bSidebarMode = "collapsible";
+    variantState.bSidebarCollapsed = true;
     variantState.correction = null;
     variantState.actionPopover = null;
     variantState.prompt = null;
-    variantState.skipReview = false;
+    variantState.skipReview = isC;
     window.clearTimeout(variantState.entryTimer);
-    window.clearTimeout(variantState.autoPublishTimer);
-    variantState.autoPublishTimer = null;
     closePopover();
     closeCActionMenu();
     closeAllPrintMenus();
@@ -588,14 +585,106 @@
     ].join("");
   }
 
-  // ---------- Live standings context (always "Stand nach Runde X" + Buchholz) ----------
+  // ---------- Standings: rating number (Elo), points and Buchholz ----------
+  function roundHasRecordedResults(roundObj) {
+    if (!roundObj) return false;
+    if (roundObj.bye) return true;
+    if ((roundObj.requestedByes ?? []).length) return true;
+    return (roundObj.pairings ?? []).some((pairing) => Boolean(pairing.result));
+  }
+
+  // Number of the round the shown standings actually reflect. An active round
+  // only counts once at least one result (or bye) has been recorded.
+  function getStandingsUpToRound(group) {
+    if (!group) return 0;
+    const completed = group.roundInfo.filter(
+      (roundObj) => roundObj.status === "completed",
+    ).length;
+    const activeNumber = group.activeRound ?? 0;
+    const activeRound = activeNumber ? group.roundInfo[activeNumber - 1] : null;
+    if (
+      activeRound &&
+      activeRound.status !== "completed" &&
+      roundHasRecordedResults(activeRound)
+    ) {
+      return Math.max(completed + 1, activeNumber);
+    }
+    return completed;
+  }
+
+  window.renderStandingsRows = function renderStandingsRowsVariant(
+    tbodyId,
+    group,
+    requestedRound,
+  ) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const upToRound =
+      tbodyId === "review-standings-rows"
+        ? (requestedRound ?? getStandingsUpToRound(group))
+        : getStandingsUpToRound(group);
+    const maxEntryRound = Math.max(1, upToRound);
+    const rows = computeStandings(group, upToRound).filter(
+      (row) => (row.player.entryRound ?? 1) <= maxEntryRound,
+    );
+    if (!rows.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td class="ranking-empty" colspan="5">Keine Teilnehmer in dieser Gruppe.</td>
+        </tr>
+      `;
+      return;
+    }
+    const startNumbers = getStartNumberMap(group);
+    tbody.innerHTML = rows
+      .map(
+        (row, index) => `
+          <tr>
+            <td class="num-cell">${index + 1}</td>
+            <td>
+              <span class="standing-no">${startNumbers.get(row.player.name) ?? ""}</span>
+              <button
+                type="button"
+                class="standing-name player-link"
+                data-player-name="${escapeHtml(row.player.name)}"
+                data-player-group="${groupIdOf(group)}"
+                title="Spieleransicht öffnen"
+              >${escapeHtml(row.player.name)}</button>
+            </td>
+            <td class="num-cell" title="Wertungszahl (Elo)">${escapeHtml(row.player.elo ?? "–")}</td>
+            <td class="num-cell standing-points">${formatPoints(row.points)}</td>
+            <td class="num-cell">${formatPoints(row.buchholz)}</td>
+          </tr>
+        `,
+      )
+      .join("");
+  };
+
+  function setupStandingsColumns() {
+    $$("#cockpit-standings .standings-group-card thead tr, #round-review-screen .standings-panel thead tr").forEach(
+      (row) => {
+        if (row.querySelector("[data-pv-rating-col]")) return;
+        const nameHeader = row.children[1];
+        if (!nameHeader) return;
+        const th = document.createElement("th");
+        th.className = "num-cell";
+        th.style.width = "46px";
+        th.dataset.pvRatingCol = "";
+        th.title = "Wertungszahl (Elo)";
+        th.textContent = "Elo";
+        nameHeader.insertAdjacentElement("afterend", th);
+      },
+    );
+  }
+
+  // ---------- Live standings context (round actually reflected + Buchholz) ----------
   window.renderCockpitStandings = function renderCockpitStandingsVariant() {
     originalRenderCockpitStandings();
     groupOrder.forEach((groupId) => {
       const group = groups[groupId];
       const meta = document.getElementById(`standings-${groupId}-meta`);
       if (!meta) return;
-      const upToRound = getUpToRound(group);
+      const upToRound = getStandingsUpToRound(group);
       const stand =
         upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
       meta.textContent = `${group.players.length} Teilnehmer · ${stand} · Wertung: Buchholz`;
@@ -731,10 +820,10 @@
   function flowModeButtonsMarkup() {
     return `
       <div class="pv-proto-flow">
-        <span class="pv-proto-flow-label">Prototyp · Ergebnisse</span>
-        <div class="pv-sidebar-mode-switch" role="group" aria-label="Ergebnisse prüfen">
-          <button type="button" data-pv-flow-mode="review" class="active">Mit Prüfung</button>
-          <button type="button" data-pv-flow-mode="direct" title="Ergebnisse werden nach vollständiger Eingabe direkt veröffentlicht – ohne Prüfschritt.">Ohne Prüfung</button>
+        <span class="pv-proto-flow-label">Ergebnisse</span>
+        <div class="segmented pv-flow-switch" role="group" aria-label="Ergebnisse prüfen">
+          <button type="button" data-pv-flow-mode="review">Mit Prüfung</button>
+          <button type="button" data-pv-flow-mode="direct" title="Ergebnisse werden nach vollständiger Eingabe ohne Prüfschritt per Klick veröffentlicht.">Ohne Prüfung</button>
         </div>
       </div>
     `;
@@ -757,7 +846,7 @@
     renderScreen();
     showToast(
       direct
-        ? "Prototyp: Prüfschritt aus – Ergebnisse werden direkt veröffentlicht."
+        ? "Prototyp: Prüfschritt aus – du veröffentlichst Ergebnisse nach vollständiger Eingabe per Klick."
         : "Prototyp: Ergebnisse werden vor dem Veröffentlichen geprüft.",
     );
   }
@@ -1034,21 +1123,28 @@
     `;
   }
 
-  // Flow progress: no configuration step in B/C.
-  const flowSteps = [
-    "Paarungen Runde 1",
-    "Ergebnisse Runde 1",
-    "Paarungen Runde 2",
-    "Ergebnisse Runde 2",
-  ];
+  // Flow progress: one segment per round (no pairing/result sub-steps).
+  const flowRounds = ["Runde 1", "Runde 2"];
   function setupVariantFlowProgress() {
     $$(".flow-progress").forEach((progress) => {
       progress.innerHTML = `
-        <div class="flow-progress-track">
-          ${flowSteps.map((_, index) => `<span class="flow-progress-segment" data-step="${index}"></span>`).join("")}
-        </div>
-        <div class="flow-progress-labels">
-          ${flowSteps.map((label, index) => `<span data-step="${index}">${label}</span>`).join("")}
+        <div class="pv-round-progress-track" role="list">
+          ${flowRounds
+            .map(
+              (label, index) => `
+                <div class="pv-round-progress-step" data-pv-round="${index + 1}" role="listitem">
+                  <span class="pv-round-progress-marker">
+                    <span class="pv-round-progress-number">${index + 1}</span>
+                    <span class="pv-round-progress-check">${icons.check}</span>
+                  </span>
+                  <span class="pv-round-progress-copy">
+                    <strong>${label}</strong>
+                    <span class="pv-round-progress-status">Offen</span>
+                  </span>
+                </div>
+              `,
+            )
+            .join("")}
         </div>
       `;
     });
@@ -1057,33 +1153,30 @@
     $$(".flow-progress").forEach((progress) => {
       const screen = progress.closest(".screen");
       const screenId = screen?.id;
-      let step = 0;
-      if (screenId === "round-entry-screen" || screenId === "round-review-screen") {
-        const group = getOpenGroup();
-        const roundNumber = group?.activeRound ?? 1;
-        const roundObj = group?.roundInfo?.[roundNumber - 1];
-        const isResultsStep =
-          screenId === "round-review-screen" ||
-          (roundObj && roundObj.pairingsPublished && group.activeRoundView !== "pairings");
-        if (roundNumber === 1) step = isResultsStep ? 1 : 0;
-        else step = isResultsStep ? 3 : 2;
-      }
-      $$(".flow-progress-segment", progress).forEach((segment) => {
-        const index = Number(segment.dataset.step);
-        segment.classList.toggle("done", index < step);
-        segment.classList.toggle("current", index === step);
-      });
-      $$(".flow-progress-labels span", progress).forEach((label) => {
-        const index = Number(label.dataset.step);
-        label.classList.toggle("done", index < step);
-        label.classList.toggle("current", index === step);
+      const group = getOpenGroup();
+      const activeRound =
+        screenId === "round-entry-screen" || screenId === "round-review-screen"
+          ? (group?.activeRound ?? 1)
+          : 1;
+      $$(".pv-round-progress-step", progress).forEach((stepEl) => {
+        const round = Number(stepEl.dataset.pvRound);
+        const done = round < activeRound;
+        const current = round === activeRound;
+        const status = done ? "Abgeschlossen" : current ? "Aktuell" : "Offen";
+        stepEl.classList.toggle("done", done);
+        stepEl.classList.toggle("current", current);
+        stepEl.classList.toggle("upcoming", !done && !current);
+        if (current) stepEl.setAttribute("aria-current", "step");
+        else stepEl.removeAttribute("aria-current");
+        const statusEl = stepEl.querySelector(".pv-round-progress-status");
+        if (statusEl) statusEl.textContent = status;
       });
     });
   };
 
   // ---------- Helpers for live standings ----------
   function getStandingsForGroup(group) {
-    const upToRound = getUpToRound(group);
+    const upToRound = getStandingsUpToRound(group);
     const maxEntryRound = Math.max(1, upToRound);
     return computeStandings(group, upToRound).filter(
       (row) => (row.player.entryRound ?? 1) <= maxEntryRound,
@@ -1377,7 +1470,7 @@
     if (!body) return;
     if (variantState.bSidebarPanel === "standings") {
       const rows = getStandingsForGroup(group);
-      const upToRound = getUpToRound(group);
+      const upToRound = getStandingsUpToRound(group);
       const roundLabelText =
         upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
       body.innerHTML = `
@@ -1389,7 +1482,7 @@
           <p class="pv-standings-context">Wertung: Buchholz</p>
           <table class="pv-standings-table">
             <thead>
-              <tr><th>Rg.</th><th>Name</th><th class="pv-num">Pkt.</th><th class="pv-num">Buchholz</th></tr>
+              <tr><th>Rg.</th><th>Name</th><th class="pv-num" title="Wertungszahl (Elo)">Elo</th><th class="pv-num">Pkt.</th><th class="pv-num">Buchholz</th></tr>
             </thead>
             <tbody>
               ${
@@ -1404,13 +1497,14 @@
                                 ${esc(row.player.name)}
                               </button>
                             </td>
+                            <td class="pv-num">${esc(row.player.elo ?? "–")}</td>
                             <td class="pv-num pv-points">${formatPoints(row.points)}</td>
                             <td class="pv-num">${formatPoints(row.buchholz)}</td>
                           </tr>
                         `,
                       )
                       .join("")
-                  : `<tr><td colspan="4" class="ranking-empty">Noch keine Teilnehmer.</td></tr>`
+                  : `<tr><td colspan="5" class="ranking-empty">Noch keine Teilnehmer.</td></tr>`
               }
             </tbody>
           </table>
@@ -1820,58 +1914,21 @@
     );
   }
 
-  function allResultsEntered(roundObj) {
-    return (
-      Boolean(roundObj) &&
-      roundObj.pairings.length > 0 &&
-      roundObj.pairings.every((pairing) => Boolean(pairing.result))
-    );
-  }
-
-  function scheduleDirectPublish() {
-    const group = getOpenGroup();
-    const roundNumber = group?.activeRound;
-    const roundObj = roundNumber ? group?.roundInfo[roundNumber - 1] : null;
-    const shouldPublish =
-      variantState.skipReview &&
-      currentScreen === "round-entry" &&
-      !variantState.correction &&
-      roundObj &&
-      roundObj.status === "active" &&
-      roundObj.pairingsPublished &&
-      allResultsEntered(roundObj);
-    window.clearTimeout(variantState.autoPublishTimer);
-    if (!shouldPublish) return;
-    variantState.autoPublishTimer = window.setTimeout(() => {
-      variantState.autoPublishTimer = null;
-      const currentGroup = getOpenGroup();
-      const currentRoundNumber = currentGroup?.activeRound;
-      const currentRoundObj = currentRoundNumber
-        ? currentGroup.roundInfo[currentRoundNumber - 1]
-        : null;
-      if (
-        !variantState.skipReview ||
-        currentScreen !== "round-entry" ||
-        variantState.correction ||
-        !currentRoundObj ||
-        currentRoundObj.status !== "active" ||
-        !currentRoundObj.pairingsPublished ||
-        !allResultsEntered(currentRoundObj)
-      ) {
-        return;
-      }
-      handleFinishRound();
-    }, 0);
-  }
-
   window.renderRoundEntryScreen = function renderRoundEntryScreenVariant() {
     originalRenderRoundEntryScreen();
     decorateRoundEntryScreen();
-    scheduleDirectPublish();
+    if (isB) {
+      const group = getOpenGroup();
+      if (group) renderBSidebar(group);
+    }
   };
   window.renderRoundReviewScreen = function renderRoundReviewScreenVariant() {
     originalRenderRoundReviewScreen();
     decorateRoundReviewScreen();
+    if (isB) {
+      const group = getOpenGroup();
+      if (group) renderBSidebar(group);
+    }
   };
 
   // ---------- Popover / prompt ----------
@@ -2611,6 +2668,7 @@
 
   // ---------- Boot ----------
   setupStaticInfo();
+  setupStandingsColumns();
   setupPlayerDialogMerged();
   setupCFlowToggle();
   setupCActionsMenu();

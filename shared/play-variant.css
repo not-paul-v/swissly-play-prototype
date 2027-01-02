@@ -89,7 +89,7 @@ body[data-variant="b"] .pv-entry-card .group-checkin-action {
   left: 0;
   z-index: 70;
   display: flex;
-  width: var(--pv-sidebar-w, 280px);
+  width: var(--pv-sidebar-w, 340px);
   flex-direction: column;
   border-right: 1px solid var(--border);
   background: var(--card);
@@ -477,11 +477,11 @@ body[data-variant="b"]:not(.pv-has-sidebar) {
 
 @media (min-width: 901px) {
   body[data-variant="b"].pv-has-sidebar {
-    --pv-sidebar-w: 280px;
+    --pv-sidebar-w: 340px;
   }
 
   body[data-variant="b"].pv-has-sidebar.pv-sidebar-collapsed {
-    --pv-sidebar-w: 64px;
+    --pv-sidebar-w: 80px;
   }
 
   body[data-variant="b"].pv-has-sidebar .screen,
@@ -499,35 +499,79 @@ body[data-variant="b"]:not(.pv-has-sidebar) {
     display: none;
   }
 
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar {
+    border-right-color: color-mix(in srgb, var(--primary) 34%, var(--border));
+    background: color-mix(in srgb, var(--primary) 5%, var(--card));
+    box-shadow: 6px 0 26px -14px rgb(26 25 24 / 0.42);
+  }
+
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-head,
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-body,
-  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-mode {
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-mode,
+  body[data-variant="b"].pv-sidebar-collapsed .pv-proto-flow {
     display: none;
   }
 
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav {
     align-items: center;
-    padding: 12px 8px;
+    gap: 8px;
+    padding: 16px 8px;
   }
 
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav-item {
-    width: 44px;
-    height: 44px;
+    position: relative;
+    width: 52px;
+    height: 48px;
     justify-content: center;
     padding: 0;
+    color: var(--foreground);
+  }
+
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav-item svg {
+    width: 20px;
+    height: 20px;
   }
 
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav-item .pv-nav-label {
     display: none;
   }
 
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav-item.active {
+    border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
+    background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  }
+
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-nav-item.active::before {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: -8px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--primary);
+    content: "";
+  }
+
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-footer {
     align-items: center;
-    padding: 12px 8px;
+    padding: 14px 8px;
+    background: color-mix(in srgb, var(--primary) 7%, var(--card));
   }
 
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-expand {
     display: inline-flex;
+    width: 46px;
+    height: 46px;
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 2px 8px -4px color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+
+  body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-expand svg {
+    width: 20px;
+    height: 20px;
   }
 
   body[data-variant="b"].pv-sidebar-collapsed .pv-sidebar-mode {
@@ -569,7 +613,7 @@ body[data-variant="b"] .pv-sidebar-backdrop,
 
 .pv-popover--anchored {
   top: calc(var(--header-height) + 16px);
-  left: calc(var(--pv-sidebar-w, 280px) + 16px);
+  left: calc(var(--pv-sidebar-w, 340px) + 16px);
 }
 
 .pv-popover--modal {
@@ -994,19 +1038,30 @@ body[data-variant="c"] .group-admin-actions.pv-card-actions[hidden] {
   letter-spacing: -0.01em;
 }
 
-/* Internal prototype flow switch */
+/* Internal prototype flow switch: same segmented look as Liste / Chess-Results */
 .pv-proto-flow {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .pv-proto-flow-label {
   color: var(--muted-foreground);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pv-flow-switch {
+  gap: 2px;
+  padding: 2px;
+}
+
+.pv-flow-switch button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 body[data-variant="b"].pv-sidebar-collapsed .pv-proto-flow {
@@ -1014,12 +1069,146 @@ body[data-variant="b"].pv-sidebar-collapsed .pv-proto-flow {
 }
 
 body[data-variant="c"] .management-header .pv-proto-flow {
-  align-items: flex-end;
-  gap: 3px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 body[data-variant="c"] .management-header .pv-proto-flow-label {
-  font-size: 10px;
+  font-size: 12px;
+}
+
+/* Disabled primary publish action stays visibly greyed out until all results exist. */
+body[data-variant] #review-results-button:disabled {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--muted) 82%, var(--card));
+  color: var(--muted-foreground);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* Round-based progress indicator (one segment per round, no pairing/result sub-steps) */
+.flow-progress {
+  margin-bottom: 20px;
+}
+
+.pv-round-progress-track {
+  display: flex;
+  gap: 10px;
+}
+
+.pv-round-progress-step {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--card) 76%, transparent);
+  transition: border-color 160ms ease, background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.pv-round-progress-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.pv-round-progress-check,
+.pv-round-progress-step.done .pv-round-progress-number {
+  display: none;
+}
+
+.pv-round-progress-step.done .pv-round-progress-check {
+  display: inline-flex;
+}
+
+.pv-round-progress-check svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pv-round-progress-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pv-round-progress-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.pv-round-progress-status {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.pv-round-progress-step.done {
+  border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+
+.pv-round-progress-step.done .pv-round-progress-marker {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.pv-round-progress-step.done .pv-round-progress-status {
+  color: var(--foreground);
+}
+
+.pv-round-progress-step.current {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.pv-round-progress-step.current .pv-round-progress-marker {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.pv-round-progress-step.current .pv-round-progress-status {
+  color: var(--primary);
+  font-weight: 650;
+}
+
+@media (max-width: 560px) {
+  .pv-round-progress-track {
+    gap: 6px;
+  }
+
+  .pv-round-progress-step {
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .pv-round-progress-copy strong {
+    font-size: 12px;
+  }
+
+  .pv-round-progress-status {
+    font-size: 10px;
+  }
 }
 
 /* Action popover round and player sections */
@@ -1180,7 +1369,7 @@ body[data-variant="c"] .management-header .pv-proto-flow-label {
   }
 
   .pv-sidebar {
-    width: min(320px, 88vw);
+    width: min(340px, 92vw);
     transform: translateX(-105%);
     box-shadow: 10px 0 36px -12px rgb(0 0 0 / 0.35);
   }
