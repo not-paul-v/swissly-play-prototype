@@ -23,6 +23,7 @@
     bye: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
     withdraw: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg>`,
     edit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+    color: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>`,
     chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
     close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
     collapse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>`,
@@ -278,12 +279,14 @@
     }
     if (roundNumber === 1) {
       const half = activePlayers.length / 2;
+      const boardOneTopIsWhite = resolveBoardOneTopIsWhite(group);
       return {
         bye: byePlayer,
         requestedByes,
         pairings: activePlayers.slice(0, half).map((topPlayer, index) => {
           const bottomPlayer = activePlayers[index + half];
-          const topIsWhite = index % 2 === 0;
+          const topIsWhite =
+            index % 2 === 0 ? boardOneTopIsWhite : !boardOneTopIsWhite;
           return {
             board: index + 1,
             white: topIsWhite ? topPlayer : bottomPlayer,
@@ -442,6 +445,7 @@
     group.activeRound = null;
     group.activeRoundView = null;
     group.adjustments = { byes: [], withdrawn: [] };
+    group.roundOneColorPreference = "random";
     group.roundInfo = Array.from({ length: group.rounds }, (_, index) =>
       createRoundInfo(index + 1),
     );
@@ -516,6 +520,56 @@
       (roundOne.status === "open" ||
         (roundOne.status === "active" && !roundOne.pairingsPublished))
     );
+  }
+
+  function getBoardOneColorPreference(group) {
+    const value = group.roundOneColorPreference;
+    return ["random", "top-white", "top-black"].includes(value) ? value : "random";
+  }
+
+  function resolveBoardOneTopIsWhite(group) {
+    const preference = getBoardOneColorPreference(group);
+    if (preference === "top-white") return true;
+    if (preference === "top-black") return false;
+    return Math.random() < 0.5;
+  }
+
+  function getBoardOneTopPlayer(group, pairing) {
+    if (!pairing) return null;
+    const startNumbers = getStartNumberMap(group);
+    const whiteNumber = startNumbers.get(pairing.white.name) ?? 0;
+    const blackNumber = startNumbers.get(pairing.black.name) ?? 0;
+    return whiteNumber <= blackNumber ? pairing.white : pairing.black;
+  }
+
+  function boardOneColorSummary(group) {
+    const roundOne = group.roundInfo[0];
+    const pairing =
+      roundOne && roundOne.status !== "open" ? roundOne.pairings?.[0] : null;
+    if (!pairing) {
+      return getBoardOneColorPreference(group) === "random"
+        ? "Standard: zufällig"
+        : `Vorauswahl: ${getBoardOneColorPreference(group) === "top-white" ? "Weiß" : "Schwarz"}`;
+    }
+    const top = getBoardOneTopPlayer(group, pairing);
+    const topIsWhite = pairing.white.name === top.name;
+    return `${top.name} erhält ${topIsWhite ? "Weiß" : "Schwarz"}`;
+  }
+
+  function applyBoardOneColorPreference(group, preference) {
+    group.roundOneColorPreference = preference;
+    const roundOne = group.roundInfo[0];
+    const pairing =
+      roundOne && roundOne.status !== "open" ? roundOne.pairings?.[0] : null;
+    if (!pairing) return;
+    const top = getBoardOneTopPlayer(group, pairing);
+    const topIsWhite = resolveBoardOneTopIsWhite(group);
+    const currentlyTopIsWhite = pairing.white.name === top.name;
+    if (currentlyTopIsWhite !== topIsWhite) {
+      const previousWhite = pairing.white;
+      pairing.white = pairing.black;
+      pairing.black = previousWhite;
+    }
   }
 
   function eligiblePlayersForAction(group, type, roundNumber) {
@@ -720,6 +774,7 @@
         upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
       meta.textContent = `${group.players.length} Teilnehmer · ${stand} · Wertung: Buchholz`;
     });
+    updatePrintDropdown($("#pv-print-standings"), getOpenGroup());
   };
 
   // ---------- Printouts (hidden behind expandable controls / B sidebar section) ----------
@@ -895,6 +950,122 @@
       if (!actions || actions.querySelector(".pv-proto-flow")) return;
       actions.insertAdjacentHTML("afterbegin", flowModeButtonsMarkup());
     });
+  }
+
+  // ---------- Direct brand case switch at the Play word ----------
+  function brandCaseWord(value) {
+    if (value === "lower") return "play";
+    if (value === "title") return "Play";
+    return "PLAY";
+  }
+
+  function setupBrandCaseSwitch() {
+    const triggers = [$("#header-brand-play"), $("#footer-brand-play")].filter(Boolean);
+    if (!triggers.length) return;
+    triggers.forEach((trigger) => {
+      trigger.classList.add("pv-brand-trigger");
+      trigger.setAttribute("role", "button");
+      trigger.setAttribute("tabindex", "0");
+      trigger.setAttribute("aria-haspopup", "menu");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.setAttribute("title", "Schreibweise von Play wechseln");
+    });
+    const menu = document.createElement("div");
+    menu.className = "pv-brand-switch-menu";
+    menu.id = "pv-brand-switch-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Schreibweise von Play");
+    menu.hidden = true;
+    menu.innerHTML = ["upper", "title", "lower"]
+      .map(
+        (value) => `
+          <button type="button" role="menuitemradio" data-pv-brand-case="${value}" aria-checked="false">
+            <span>${brandCaseWord(value)}</span>
+            ${icons.check}
+          </button>
+        `,
+      )
+      .join("");
+    document.body.appendChild(menu);
+    let activeTrigger = null;
+
+    function syncMenu() {
+      const current = protoState.brandCase ?? "upper";
+      $$("[data-pv-brand-case]", menu).forEach((button) => {
+        const active = button.dataset.pvBrandCase === current;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-checked", active ? "true" : "false");
+      });
+    }
+
+    function closeMenu() {
+      menu.hidden = true;
+      if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
+      activeTrigger = null;
+    }
+
+    function openMenu(trigger) {
+      syncMenu();
+      menu.hidden = false;
+      activeTrigger = trigger;
+      trigger.setAttribute("aria-expanded", "true");
+      const rect = trigger.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const left = Math.min(
+        Math.max(8, rect.left),
+        Math.max(8, window.innerWidth - menuRect.width - 8),
+      );
+      let top = rect.bottom + 6;
+      if (top + menuRect.height > window.innerHeight - 8) {
+        top = Math.max(8, rect.top - menuRect.height - 6);
+      }
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    }
+
+    function toggleMenu(trigger) {
+      if (activeTrigger === trigger && !menu.hidden) closeMenu();
+      else openMenu(trigger);
+    }
+
+    window.closeBrandSwitchMenu = closeMenu;
+    triggers.forEach((trigger) => {
+      trigger.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleMenu(trigger);
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          openMenu(trigger);
+          menu.querySelector("button")?.focus();
+        }
+      });
+    });
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest(".pv-brand-trigger");
+      if (trigger) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleMenu(trigger);
+        return;
+      }
+      const option = event.target.closest("[data-pv-brand-case]");
+      if (option) {
+        event.preventDefault();
+        event.stopPropagation();
+        protoState.brandCase = option.dataset.pvBrandCase;
+        renderBrand();
+        closeMenu();
+        showToast(`Marke: swissly ${brandCaseWord(protoState.brandCase)}`);
+        return;
+      }
+      if (!menu.hidden && !event.target.closest("#pv-brand-switch-menu")) {
+        closeMenu();
+      }
+    });
+    window.addEventListener("resize", closeMenu);
+    window.addEventListener("scroll", closeMenu, true);
   }
 
   function setupPlayerDialogMerged() {
@@ -1612,6 +1783,17 @@
           <span>${roundHead}</span>
         </div>
         <div class="pv-action-list">
+          ${
+            addMode
+              ? `<button class="pv-action-btn" type="button" data-pv-action="board-color">
+            ${icons.color}
+            <span class="pv-action-text">
+              <span class="pv-action-title">Farbe am Brett 1 ändern</span>
+              <span class="pv-action-sub">${esc(boardOneColorSummary(group))}</span>
+            </span>
+          </button>`
+              : ""
+          }
           <button class="pv-action-btn" type="button" data-pv-action="${addAction}" ${addDisabled ? "disabled" : ""}>
             ${addMode ? icons.userPlus : icons.logIn}
             <span class="pv-action-text">
@@ -1701,6 +1883,8 @@
         ${icons.chevron}
       </button>
       <div class="pv-card-actions-menu" id="pv-c-actions-menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-pv-action="board-color">${icons.color} Farbe am Brett 1 ändern</button>
+        <div class="pv-card-actions-sep"></div>
         <button type="button" role="menuitem" data-pv-action="add-player">${icons.userPlus} Spieler hinzufügen</button>
         <button type="button" role="menuitem" data-pv-action="late-entry">${icons.logIn} Late Entry registrieren</button>
         <div class="pv-card-actions-sep"></div>
@@ -1765,12 +1949,22 @@
     if (trigger) trigger.setAttribute("aria-expanded", "false");
   }
 
-  function setupCCardStandingsTabRemoval() {
+  function setupCStandingsPrintControl() {
     if (!isC) return;
-    const standingsTab = document.getElementById("tab-standings");
-    if (standingsTab?.parentElement) {
-      standingsTab.parentElement.classList.add("pv-tab-hidden");
-    }
+    const head = document.querySelector("#cockpit-standings .section-head");
+    if (!head || head.querySelector("#pv-print-standings")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "pv-print-dropdown pv-c-print-dropdown";
+    wrap.id = "pv-print-standings";
+    wrap.innerHTML = `
+      <button class="btn btn-outline pv-print-trigger" type="button" aria-expanded="false" aria-haspopup="menu">
+        ${icons.printer}
+        <span>Ausdrucke</span>
+        ${icons.chevron}
+      </button>
+      <div class="pv-print-menu" role="menu" hidden></div>
+    `;
+    head.appendChild(wrap);
   }
 
   // ---------- Feature: classic vs. simplified pairings/results view ----------
@@ -1910,7 +2104,9 @@
     const byeBtn = card.querySelector('[data-pv-action="bye"]');
     const withdrawBtn = card.querySelector('[data-pv-action="withdraw"]');
     const correctBtn = card.querySelector('[data-pv-action="correct"]');
+    const boardColorBtn = card.querySelector('[data-pv-action="board-color"]');
     const addMode = isRoundOneNotRunning(group);
+    if (boardColorBtn) boardColorBtn.hidden = !addMode;
     if (addBtn) {
       addBtn.hidden = !addMode;
       addBtn.disabled =
@@ -2138,6 +2334,7 @@
       bye: "Bye registrieren",
       withdraw: "Rückzug registrieren",
       correct: "Daten korrigieren",
+      "board-color": "Farbe am Brett 1 ändern",
     }[type];
   }
 
@@ -2146,6 +2343,16 @@
   }
 
   function actionTopNote(group, type, target) {
+    if (type === "board-color") {
+      const roundOne = group.roundInfo[0];
+      const previewReady =
+        roundOne && roundOne.status !== "open" && roundOne.pairings?.length;
+      return `<p class="pv-popover-note">${
+        previewReady
+          ? `Aktuell an Brett 1: <strong>${esc(boardOneColorSummary(group))}</strong>.`
+          : "Die Auswahl wird beim Start der ersten Runde angewendet."
+      } Standard ist <strong>zufällig</strong>.</p>`;
+    }
     if (type === "bye") {
       return target
         ? `<p class="pv-popover-note">Bye für Runde ${target} · <strong>½ Punkt</strong> (aus swissly übernommen, nicht änderbar).</p>`
@@ -2242,6 +2449,32 @@
     $("#pv-popover-title").textContent = actionTitle(state.type);
     const body = $("#pv-popover-body");
     const actions = $("#pv-popover-actions");
+    if (state.type === "board-color") {
+      const roundOne = group.roundInfo[0];
+      const pairing =
+        roundOne && roundOne.status !== "open" ? roundOne.pairings?.[0] : null;
+      const top = getBoardOneTopPlayer(group, pairing);
+      const preference = getBoardOneColorPreference(group);
+      const selected = state.selected ?? preference;
+      const topSub = top ? top.name : "Wird beim Paaren angewendet";
+      body.innerHTML = `
+        ${actionTopNote(group, state.type, null)}
+        <div class="pv-form-section">
+          <div class="pv-form-label">Farbe an Brett 1</div>
+          <div class="pv-choice-list">
+            ${choiceMarkup("random", "Zufällig", "Standard – Farbe wird zufällig ausgelost", "Standard", selected === "random")}
+            ${choiceMarkup("top-white", "Oberer Spieler erhält Weiß", topSub, "Weiß", selected === "top-white")}
+            ${choiceMarkup("top-black", "Oberer Spieler erhält Schwarz", topSub, "Schwarz", selected === "top-black")}
+          </div>
+        </div>
+      `;
+      actions.innerHTML = `
+        <button class="btn btn-outline" type="button" data-pv-popover-cancel>Abbrechen</button>
+        <button class="btn btn-primary" type="button" data-pv-popover-confirm>Farbe ändern</button>
+      `;
+      showPopover(isB ? "anchored" : "modal");
+      return;
+    }
     if (state.type === "correct") {
       const rounds = group.roundInfo.filter(
         (roundObj) =>
@@ -2327,7 +2560,11 @@
 
   function openActionPopover(type) {
     const group = getOpenGroup();
-    if (type !== "correct" && !actionTarget(group, type)) {
+    if (type === "board-color" && !isRoundOneNotRunning(group)) {
+      showToast("Farbe an Brett 1 kann nur vor der ersten Runde geändert werden.");
+      return;
+    }
+    if (type !== "correct" && type !== "board-color" && !actionTarget(group, type)) {
       showToast(`${group.name}: ${actionTargetReason(group, type)}`);
       return;
     }
@@ -2337,8 +2574,8 @@
     }
     variantState.actionPopover = {
       type,
-      round: type === "add-player" ? 1 : null,
-      selected: null,
+      round: type === "add-player" || type === "board-color" ? 1 : null,
+      selected: type === "board-color" ? getBoardOneColorPreference(group) : null,
     };
     variantState.prompt = null;
     renderActionPopover();
@@ -2400,6 +2637,16 @@
     const state = variantState.actionPopover;
     if (!state || !state.selected) return;
     const group = getOpenGroup();
+    if (state.type === "board-color") {
+      if (!["random", "top-white", "top-black"].includes(state.selected)) return;
+      applyBoardOneColorPreference(group, state.selected);
+      const summary = boardOneColorSummary(group);
+      closePopover();
+      renderScreen();
+      window.scrollTo({ top: 0 });
+      showToast(`${group.name}: Farbe an Brett 1 – ${summary}.`);
+      return;
+    }
     const target = state.round;
     const selectedName = state.selected;
     const selectedPlayer = group.players.find((player) => player.name === selectedName);
@@ -2829,6 +3076,9 @@
     closePopover();
     closeCActionMenu();
     closeAllPrintMenus();
+    if (typeof window.closeBrandSwitchMenu === "function") {
+      window.closeBrandSwitchMenu();
+    }
     if (document.body.classList.contains("pv-drawer-open")) {
       document.body.classList.remove("pv-drawer-open");
       if (sidebarBackdrop) sidebarBackdrop.hidden = true;
@@ -2845,8 +3095,9 @@
   setupStandingsColumns();
   setupPlayerDialogMerged();
   setupFlowToggle();
+  setupBrandCaseSwitch();
   setupCActionsMenu();
-  setupCCardStandingsTabRemoval();
+  setupCStandingsPrintControl();
   setupPairingViewFeature();
   resetToSwisslyOverview();
   renderScreen();
