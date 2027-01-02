@@ -16,7 +16,6 @@
   const icons = {
     list: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>`,
     table: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>`,
-    sparkles: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3.5 12.7 8l4.5 1.7-4.5 1.7L11 16l-1.7-4.6L4.8 9.7 9.3 8 11 3.5Z"/><path d="M18.5 14.5 19.3 16.7 21.5 17.5 19.3 18.3 18.5 20.5 17.7 18.3 15.5 17.5 17.7 16.7 18.5 14.5Z" opacity=".75"/></svg>`,
     info: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`,
     actions: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>`,
     userPlus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>`,
@@ -42,7 +41,6 @@
     actionPopover: null,
     prompt: null,
     skipReview: isC,
-    progressVariant: "steps",
     cCardStandingsExpanded: false,
     entryTimer: null,
   };
@@ -459,7 +457,6 @@
     variantState.actionPopover = null;
     variantState.prompt = null;
     variantState.skipReview = isC;
-    variantState.progressVariant = "steps";
     variantState.cCardStandingsExpanded = false;
     window.clearTimeout(variantState.entryTimer);
     closePopover();
@@ -885,13 +882,19 @@
     );
   }
 
-  function setupCFlowToggle() {
-    if (!isC) return;
-    const header = document.querySelector("#cockpit-screen .management-header");
-    if (!header) return;
-    const actions = header.querySelector(".header-actions");
-    if (!actions || actions.querySelector(".pv-proto-flow")) return;
-    actions.insertAdjacentHTML("afterbegin", flowModeButtonsMarkup());
+  function setupFlowToggle() {
+    [
+      "cockpit-screen",
+      "overview-screen",
+      "round-entry-screen",
+      "round-review-screen",
+    ].forEach((screenId) => {
+      const actions = document.querySelector(
+        `#${screenId} .management-header .header-actions`,
+      );
+      if (!actions || actions.querySelector(".pv-proto-flow")) return;
+      actions.insertAdjacentHTML("afterbegin", flowModeButtonsMarkup());
+    });
   }
 
   function setupPlayerDialogMerged() {
@@ -1064,7 +1067,6 @@
               <button type="button" data-pv-sidebar-mode="collapsible">Einklappbar</button>
             </div>
           </div>
-          ${flowModeButtonsMarkup()}
         </div>
       </aside>
       <div class="pv-sidebar-backdrop" id="pv-sidebar-backdrop" hidden></div>
@@ -1157,17 +1159,12 @@
     `;
   }
 
-  // Flow progress: no configuration step in B/C, three switchable prototype variants.
+  // Flow progress: no configuration step in B/C; always the classic 4-step bar.
   const flowSteps = [
     "Paarungen Runde 1",
     "Ergebnisse Runde 1",
     "Paarungen Runde 2",
     "Ergebnisse Runde 2",
-  ];
-  const progressVariants = [
-    { id: "steps", label: "Schritte" },
-    { id: "bar", label: "Balken" },
-    { id: "classic", label: "Klassisch" },
   ];
   function progressStepFor(progress) {
     const screenId = progress.closest(".screen")?.id;
@@ -1183,143 +1180,32 @@
     }
     return 0;
   }
-  function flowStepClass(index, step) {
-    if (index < step) return "done";
-    if (index === step) return "current";
-    return "upcoming";
-  }
-  function renderProgressVariantMarkup(variant, step) {
-    if (variant === "bar") {
-      const percent = Math.round(((step + 1) / flowSteps.length) * 100);
-      return `
-        <div class="pv-flow-bar">
-          <div class="pv-flow-bar-head">
-            <div class="pv-flow-bar-copy">
-              <span class="pv-flow-bar-kicker">Schritt ${step + 1} von ${flowSteps.length}</span>
-              <strong>${flowSteps[step]}</strong>
-            </div>
-            <span class="pv-flow-bar-percent" aria-hidden="true">${percent} %</span>
-          </div>
-          <div
-            class="pv-flow-bar-track"
-            role="progressbar"
-            aria-label="Turnierfortschritt"
-            aria-valuemin="1"
-            aria-valuemax="${flowSteps.length}"
-            aria-valuenow="${step + 1}"
-            aria-valuetext="${flowSteps[step]}"
-          >
-            <span class="pv-flow-bar-fill" style="width: ${percent}%"></span>
-          </div>
-          <div class="pv-flow-bar-labels">
-            ${flowSteps
-              .map(
-                (label, index) =>
-                  `<span class="${flowStepClass(index, step)}">${label}</span>`,
-              )
-              .join("")}
-          </div>
-        </div>
-      `;
-    }
-    if (variant === "classic") {
-      return `
+  window.renderFlowProgress = function renderFlowProgressVariant() {
+    $$(".flow-progress").forEach((progress) => {
+      const step = progressStepFor(progress);
+      const stateClass = (index) => {
+        if (index < step) return "done";
+        if (index === step) return "current";
+        return "";
+      };
+      progress.innerHTML = `
         <div class="flow-progress-track">
           ${flowSteps
             .map((_, index) => {
-              const state = flowStepClass(index, step);
-              const classes = [
-                "flow-progress-segment",
-                state === "done" ? "done" : "",
-                state === "current" ? "current" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return `<span class="${classes}" data-step="${index}"></span>`;
+              const state = stateClass(index);
+              return `<span class="flow-progress-segment${state ? ` ${state}` : ""}" data-step="${index}"></span>`;
             })
             .join("")}
         </div>
         <div class="flow-progress-labels">
           ${flowSteps
             .map((label, index) => {
-              const state = flowStepClass(index, step);
-              const classes = [
-                state === "done" ? "done" : "",
-                state === "current" ? "current" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return `<span data-step="${index}"${classes ? ` class="${classes}"` : ""}>${label}</span>`;
+              const state = stateClass(index);
+              return `<span data-step="${index}"${state ? ` class="${state}"` : ""}>${label}</span>`;
             })
             .join("")}
         </div>
       `;
-    }
-    return `
-      <div class="pv-flow-steps" role="list" aria-label="Turnierfortschritt">
-        ${flowSteps
-          .map((label, index) => {
-            const state = flowStepClass(index, step);
-            return `
-              <div class="pv-flow-step ${state}" role="listitem"${
-                state === "current" ? ' aria-current="step"' : ""
-              }>
-                <span class="pv-flow-step-line" aria-hidden="true"></span>
-                <span class="pv-flow-step-node">${
-                  state === "done" ? icons.check : index + 1
-                }</span>
-                <span class="pv-flow-step-label">${label}</span>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-  }
-  function setupVariantFlowProgress() {
-    $$(".flow-progress").forEach((progress) => {
-      progress.innerHTML = `
-        <div class="pv-progress-toolbar">
-          <span class="pv-progress-toolbar-label">Prototyp · Fortschritt</span>
-          <div class="segmented pv-progress-switch" role="group" aria-label="Fortschrittsanzeige">
-            ${progressVariants
-              .map(
-                (variant) =>
-                  `<button type="button" data-pv-progress-variant="${variant.id}">${variant.label}</button>`,
-              )
-              .join("")}
-          </div>
-        </div>
-        <div class="pv-progress-mount"></div>
-      `;
-    });
-    document.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-pv-progress-variant]");
-      if (!button) return;
-      const nextVariant = button.dataset.pvProgressVariant;
-      if (
-        !progressVariants.some((variant) => variant.id === nextVariant) ||
-        variantState.progressVariant === nextVariant
-      ) {
-        return;
-      }
-      variantState.progressVariant = nextVariant;
-      window.renderFlowProgress();
-      const label = progressVariants.find((variant) => variant.id === nextVariant)?.label;
-      if (label) showToast(`Prototyp: Fortschrittsanzeige – ${label}.`);
-    });
-  }
-  window.renderFlowProgress = function renderFlowProgressVariant() {
-    $$(".flow-progress").forEach((progress) => {
-      const step = progressStepFor(progress);
-      const mount = progress.querySelector(".pv-progress-mount");
-      if (!mount) return;
-      $$("[data-pv-progress-variant]", progress).forEach((button) => {
-        const active = button.dataset.pvProgressVariant === variantState.progressVariant;
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-      mount.innerHTML = renderProgressVariantMarkup(variantState.progressVariant, step);
     });
   };
 
@@ -1900,12 +1786,12 @@
       const simple = switcher.querySelector('[data-pairing-view="list"]');
       if (simple) {
         simple.innerHTML = `
-          <span class="pv-view-sparkle">${icons.sparkles}</span>
+          ${icons.list}
           <span class="pv-view-label">Vereinfacht</span>
           <span class="pv-view-badge">Neu</span>
         `;
         simple.title =
-          "Neu: Vereinfachte Listenansicht – kompakter Überblick für die schnelle Ergebniseingabe";
+          "Vereinfachte Listenansicht – kompakter Überblick für die schnelle Ergebniseingabe";
         simple.setAttribute("aria-label", "Vereinfacht (neu): Listenansicht");
       }
       const label = switcher.closest(".proto-switch-group")?.querySelector(".proto-switch-label");
@@ -1914,13 +1800,6 @@
         switcher.append(classic, simple);
       }
     });
-    const entryBar = $("#pairing-view-switch")?.closest(".proto-page-switches");
-    if (entryBar && !$(".pv-view-hint", entryBar)) {
-      const hint = document.createElement("span");
-      hint.className = "pv-view-hint";
-      hint.innerHTML = `${icons.sparkles}<span>Neu: Kompakte Liste für schnelle Eingabe</span>`;
-      entryBar.appendChild(hint);
-    }
   }
 
   function syncPairingViewFeatureState() {
@@ -2965,11 +2844,10 @@
   setupStaticInfo();
   setupStandingsColumns();
   setupPlayerDialogMerged();
-  setupCFlowToggle();
+  setupFlowToggle();
   setupCActionsMenu();
   setupCCardStandingsTabRemoval();
   setupPairingViewFeature();
-  setupVariantFlowProgress();
   resetToSwisslyOverview();
   renderScreen();
 })();
