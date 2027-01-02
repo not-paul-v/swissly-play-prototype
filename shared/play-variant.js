@@ -29,6 +29,7 @@
     check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
     play: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>`,
     report: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>`,
+    printer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>`,
   };
 
   const variantState = {
@@ -38,6 +39,9 @@
     correction: null,
     actionPopover: null,
     prompt: null,
+    skipReview: false,
+    entryTimer: null,
+    autoPublishTimer: null,
   };
 
   // ---------- Result notation & special menu (exactly 8 outcomes) ----------
@@ -127,6 +131,53 @@
       .join("");
   };
 
+  // ---------- Chess-Results: title also before Black's name ----------
+  window.crTableHead = function crTableHeadVariant(includeResult = true) {
+    return `
+      <tr>
+        <th style="width: 52px">Brett</th>
+        <th class="num">Startnr.</th>
+        <th>Titel</th>
+        <th>Weiß</th>
+        <th class="num">Elo</th>
+        <th class="num">Pkt.</th>
+        ${includeResult ? `<th class="center">Ergebnis</th>` : ""}
+        <th class="num">Pkt.</th>
+        <th>Titel</th>
+        <th>Schwarz</th>
+        <th class="num">Elo</th>
+        <th class="num">Startnr.</th>
+      </tr>
+    `;
+  };
+
+  window.crPairingRow = function crPairingRowVariant(
+    group,
+    pairing,
+    pointsMap,
+    { resultCell = "", rowClass = "", rowData = "", includeResult = true } = {},
+  ) {
+    const startNumbers = getStartNumberMap(group);
+    const whitePoints = pointsMap.get(pairing.white.name) ?? 0;
+    const blackPoints = pointsMap.get(pairing.black.name) ?? 0;
+    return `
+      <tr class="${rowClass}" data-board="${pairing.board}" ${rowData}>
+        <td class="cr-board">${pairing.board}</td>
+        <td class="num">${startNumbers.get(pairing.white.name) ?? ""}</td>
+        <td class="cr-title">${escapeHtml(pairing.white.title || "")}</td>
+        <td>${crPlayerButton(group, pairing.white)}</td>
+        <td class="num">${escapeHtml(pairing.white.elo)}</td>
+        <td class="num">${formatPoints(whitePoints)}</td>
+        ${includeResult ? `<td class="cr-result">${resultCell}</td>` : ""}
+        <td class="num">${formatPoints(blackPoints)}</td>
+        <td class="cr-title">${escapeHtml(pairing.black.title || "")}</td>
+        <td>${crPlayerButton(group, pairing.black)}</td>
+        <td class="num">${escapeHtml(pairing.black.elo)}</td>
+        <td class="num">${startNumbers.get(pairing.black.name) ?? ""}</td>
+      </tr>
+    `;
+  };
+
   // ---------- Fixed ½-point byes (from swissly) in B/C ----------
   window.computeStandings = function computeStandingsVariant(group, upToRound) {
     const states = new Map(
@@ -187,7 +238,11 @@
     const requestedByes = adjustments.byes
       .filter((entry) => entry.round === roundNumber)
       .map((entry) => ({ ...entry, type: "bye", points: 0.5 }));
-    const withdrawnNames = new Set(adjustments.withdrawn.map((entry) => entry.name));
+    const withdrawnNames = new Set(
+      adjustments.withdrawn
+        .filter((entry) => (entry.fromRound ?? 1) <= roundNumber)
+        .map((entry) => entry.name),
+    );
     const requestedNames = new Set(requestedByes.map((entry) => entry.name));
     let activePlayers =
       roundNumber === 1
@@ -363,6 +418,7 @@
   const originalRenderCockpitGroups = window.renderCockpitGroups;
   const originalRenderRoundEntryScreen = window.renderRoundEntryScreen;
   const originalRenderRoundReviewScreen = window.renderRoundReviewScreen;
+  const originalRenderCockpitStandings = window.renderCockpitStandings;
 
   function resetToSwisslyOverview() {
     const fresh = createTournamentState(tournamentConfigs.winter);
@@ -392,8 +448,13 @@
     variantState.correction = null;
     variantState.actionPopover = null;
     variantState.prompt = null;
+    variantState.skipReview = false;
+    window.clearTimeout(variantState.entryTimer);
+    window.clearTimeout(variantState.autoPublishTimer);
+    variantState.autoPublishTimer = null;
     closePopover();
     closeCActionMenu();
+    closeAllPrintMenus();
     document.body.classList.remove(
       "pv-has-sidebar",
       "pv-sidebar-collapsed",
@@ -410,16 +471,35 @@
     return groups.open ?? groups[groupOrder[0]];
   }
 
-  function getNextUnpublishedRound(group) {
-    const active =
-      group.activeRound && group.roundInfo[group.activeRound - 1]
-        ? group.roundInfo[group.activeRound - 1]
-        : null;
-    if (active && active.status === "active" && !active.pairingsPublished) {
-      return active.number;
+  function getActionEligibleRounds(group) {
+    return group.roundInfo
+      .filter(
+        (roundObj) =>
+          roundObj.status === "open" ||
+          (roundObj.status === "active" && !roundObj.pairingsPublished),
+      )
+      .map((roundObj) => roundObj.number);
+  }
+
+  function roundStatusLabel(roundObj) {
+    if (roundObj.status === "completed") return "Abgeschlossen";
+    if (roundObj.status === "active") {
+      return roundObj.pairingsPublished ? "Ergebniseingabe" : "Paarungen offen";
     }
-    const nextOpen = group.roundInfo.find((roundObj) => roundObj.status === "open");
-    return nextOpen ? nextOpen.number : null;
+    return "Offen";
+  }
+
+  function defaultActionRound(group, type) {
+    const eligible = getActionEligibleRounds(group);
+    if (!eligible.length) return null;
+    if (type === "add-player" || type === "late-entry") {
+      return eligible.includes(1) ? 1 : eligible[0];
+    }
+    return eligible.includes(group.activeRound) ? group.activeRound : eligible[0];
+  }
+
+  function getNextUnpublishedRound(group) {
+    return defaultActionRound(group, "bye");
   }
 
   function isRoundOneNotRunning(group) {
@@ -428,6 +508,17 @@
       Boolean(roundOne) &&
       (roundOne.status === "open" ||
         (roundOne.status === "active" && !roundOne.pairingsPublished))
+    );
+  }
+
+  function eligiblePlayersForAction(group, type, roundNumber) {
+    const withdrawn = new Set(
+      (group.adjustments.withdrawn ?? [])
+        .filter((entry) => (entry.fromRound ?? 1) <= roundNumber)
+        .map((entry) => entry.name),
+    );
+    return group.players.filter(
+      (player) => !withdrawn.has(player.name) && (player.entryRound ?? 1) <= roundNumber,
     );
   }
 
@@ -495,6 +586,223 @@
         ["Kontakt", "turnier@winteropen-thun.ch"],
       ]),
     ].join("");
+  }
+
+  // ---------- Live standings context (always "Stand nach Runde X" + Buchholz) ----------
+  window.renderCockpitStandings = function renderCockpitStandingsVariant() {
+    originalRenderCockpitStandings();
+    groupOrder.forEach((groupId) => {
+      const group = groups[groupId];
+      const meta = document.getElementById(`standings-${groupId}-meta`);
+      if (!meta) return;
+      const upToRound = getUpToRound(group);
+      const stand =
+        upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
+      meta.textContent = `${group.players.length} Teilnehmer · ${stand} · Wertung: Buchholz`;
+    });
+  };
+
+  // ---------- Printouts (hidden behind expandable controls / B sidebar section) ----------
+  function getPrintOptions(group) {
+    const roundOptions = group.roundInfo.flatMap((roundObj, index) => {
+      const roundNumber = index + 1;
+      const pairingsReady =
+        roundObj.status !== "open" && roundObj.pairings.length > 0;
+      const resultsReady =
+        roundObj.status === "completed" ||
+        (roundObj.status === "active" && roundObj.pairingsPublished);
+      const standingsReady = resultsReady;
+      return [
+        {
+          kind: "pairings",
+          round: roundNumber,
+          label: `Paarungen Runde ${roundNumber}`,
+          available: pairingsReady,
+          meta: pairingsReady
+            ? `${roundObj.pairings.length} Paarungen`
+            : "Noch nicht erstellt",
+        },
+        {
+          kind: "results",
+          round: roundNumber,
+          label: `Ergebnisse Runde ${roundNumber}`,
+          available: resultsReady,
+          meta: resultsReady ? "Veröffentlicht" : "Noch nicht verfügbar",
+        },
+        {
+          kind: "standings",
+          round: roundNumber,
+          label: `Rangliste nach Runde ${roundNumber}`,
+          available: standingsReady,
+          meta: standingsReady ? "Wertung: Buchholz" : "Noch nicht verfügbar",
+        },
+      ];
+    });
+    return [
+      {
+        kind: "start",
+        label: "Startrangliste",
+        available: true,
+        meta: "Alle Teilnehmer",
+      },
+      ...roundOptions,
+    ];
+  }
+
+  function printOptionsMarkup(group, itemClass = "pv-print-item") {
+    return getPrintOptions(group)
+      .map(
+        (item) => `
+          <button
+            class="${itemClass}"
+            type="button"
+            role="menuitem"
+            data-pv-print="${item.kind}"
+            ${item.round ? `data-pv-round="${item.round}"` : ""}
+            ${item.available ? "" : "disabled"}
+          >
+            <span class="pv-print-item-label">${esc(item.label)}</span>
+            <span class="pv-print-item-meta">${esc(item.meta)}</span>
+          </button>
+        `,
+      )
+      .join("");
+  }
+
+  function handlePrintItem(kind, roundNumber) {
+    const group = getOpenGroup();
+    let message = "Startrangliste wird gedruckt … (Prototyp)";
+    if (kind === "pairings") {
+      message = `Paarungen Runde ${roundNumber} werden gedruckt … (Prototyp)`;
+    } else if (kind === "results") {
+      message = `Ergebnisse Runde ${roundNumber} werden gedruckt … (Prototyp)`;
+    } else if (kind === "standings") {
+      message = `Rangliste nach Runde ${roundNumber} wird gedruckt … (Prototyp)`;
+    }
+    showToast(`${group.name}: ${message}`);
+  }
+
+  function ensurePrintDropdown(anchorId, dropdownId) {
+    const anchor = document.getElementById(anchorId);
+    if (!anchor) return document.getElementById(dropdownId);
+    const existing = document.getElementById(dropdownId);
+    if (existing) {
+      anchor.hidden = true;
+      return existing;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "pv-print-dropdown";
+    wrap.id = dropdownId;
+    wrap.innerHTML = `
+      <button class="btn btn-outline pv-print-trigger" type="button" aria-expanded="false" aria-haspopup="menu">
+        ${icons.printer}
+        <span>Ausdrucke</span>
+        ${icons.chevron}
+      </button>
+      <div class="pv-print-menu" role="menu" hidden></div>
+    `;
+    anchor.parentNode.insertBefore(wrap, anchor);
+    anchor.hidden = true;
+    return wrap;
+  }
+
+  function refreshPrintDropdown(anchorId, dropdownId, group) {
+    const wrap = ensurePrintDropdown(anchorId, dropdownId);
+    updatePrintDropdown(wrap, group);
+    return wrap;
+  }
+
+  function updatePrintDropdown(root, group) {
+    if (!root) return;
+    const menu = root.querySelector(".pv-print-menu");
+    if (menu) menu.innerHTML = printOptionsMarkup(group, "pv-print-item");
+  }
+
+  function closeAllPrintMenus() {
+    $$(".pv-print-menu").forEach((menu) => {
+      menu.hidden = true;
+    });
+    $$(".pv-print-trigger").forEach((trigger) => {
+      trigger.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  // ---------- Prototype flow mode (skip results review) ----------
+  function flowModeButtonsMarkup() {
+    return `
+      <div class="pv-proto-flow">
+        <span class="pv-proto-flow-label">Prototyp · Ergebnisse</span>
+        <div class="pv-sidebar-mode-switch" role="group" aria-label="Ergebnisse prüfen">
+          <button type="button" data-pv-flow-mode="review" class="active">Mit Prüfung</button>
+          <button type="button" data-pv-flow-mode="direct" title="Ergebnisse werden nach vollständiger Eingabe direkt veröffentlicht – ohne Prüfschritt.">Ohne Prüfung</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncFlowModeButtons() {
+    $$("[data-pv-flow-mode]").forEach((button) => {
+      const active =
+        (button.dataset.pvFlowMode === "direct") === variantState.skipReview;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function setFlowMode(mode) {
+    const direct = mode === "direct";
+    if (variantState.skipReview === direct) return;
+    variantState.skipReview = direct;
+    closePopover();
+    renderScreen();
+    showToast(
+      direct
+        ? "Prototyp: Prüfschritt aus – Ergebnisse werden direkt veröffentlicht."
+        : "Prototyp: Ergebnisse werden vor dem Veröffentlichen geprüft.",
+    );
+  }
+
+  function setupCFlowToggle() {
+    if (!isC) return;
+    const header = document.querySelector("#cockpit-screen .management-header");
+    if (!header) return;
+    const actions = header.querySelector(".header-actions");
+    if (!actions || actions.querySelector(".pv-proto-flow")) return;
+    actions.insertAdjacentHTML("afterbegin", flowModeButtonsMarkup());
+  }
+
+  function setupPlayerDialogMerged() {
+    const switcher = $("#player-view-switch");
+    if (switcher) {
+      const timelineButton = switcher.querySelector('[data-player-view="timeline"]');
+      if (timelineButton) timelineButton.remove();
+    }
+    if (protoState.playerView === "timeline") protoState.playerView = "card";
+    window.renderPlayerDialog = function renderPlayerDialogMerged() {
+      if (!playerDialogName || !playerDialogGroupId) return;
+      const group = groups[playerDialogGroupId];
+      const player = group?.players.find((entry) => entry.name === playerDialogName);
+      if (!player) return;
+      const summary = getPlayerSummary(group, player);
+      const startNumbers = getStartNumberMap(group);
+      document.getElementById("player-dialog-title").textContent = player.name;
+      document.getElementById("player-dialog-meta").textContent =
+        `${group.name} · ${player.title ? `${player.title} · ` : ""}Startnr. ${startNumbers.get(player.name) ?? "–"} · Elo ${player.elo} · ${player.club}`;
+      const view = protoState.playerView === "chessresults" ? "chessresults" : "card";
+      syncSegmentedGroup("#player-view-switch", "playerView", view);
+      const body = document.getElementById("player-dialog-body");
+      if (view === "card") {
+        body.innerHTML = `
+          ${renderPlayerCardView(group, player, summary)}
+          <section class="pv-player-history" aria-labelledby="pv-player-history-title">
+            <h3 id="pv-player-history-title">Verlauf</h3>
+            ${renderPlayerTimelineView(group, player, summary)}
+          </section>
+        `;
+      } else {
+        body.innerHTML = renderPlayerChessResults(group, player, summary);
+      }
+    };
   }
 
   function setupStaticInfo() {
@@ -617,6 +925,9 @@
           <button class="pv-sidebar-nav-item active" type="button" data-pv-panel="actions" title="Aktionen">
             ${icons.actions}<span class="pv-nav-label">Aktionen</span>
           </button>
+          <button class="pv-sidebar-nav-item" type="button" data-pv-panel="prints" title="Ausdrucke">
+            ${icons.printer}<span class="pv-nav-label">Ausdrucke</span>
+          </button>
         </nav>
         <div class="pv-sidebar-body" id="pv-sidebar-body"></div>
         <div class="pv-sidebar-footer">
@@ -630,6 +941,7 @@
               <button type="button" data-pv-sidebar-mode="collapsible">Einklappbar</button>
             </div>
           </div>
+          ${flowModeButtonsMarkup()}
         </div>
       </aside>
       <div class="pv-sidebar-backdrop" id="pv-sidebar-backdrop" hidden></div>
@@ -856,10 +1168,23 @@
     window.scrollTo({ top: 0 });
   }
 
+  function startVariantEntry() {
+    const label = "Winteropen Thun 2027 · Open";
+    document.body.classList.add("play-mode");
+    showPlayTransferOverlay(label);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = reduced ? 750 : 2000;
+    window.clearTimeout(variantState.entryTimer);
+    variantState.entryTimer = window.setTimeout(() => {
+      variantState.entryTimer = null;
+      if (isB) enterBFlow();
+      else enterCFlow();
+    }, wait);
+  }
+
   window.handleCheckinGroupClick = function handleCheckinGroupClickVariant(groupId) {
     if (groupId !== "open") return;
-    if (isB) enterBFlow();
-    else enterCFlow();
+    startVariantEntry();
   };
 
   function computeVariantIsPlay() {
@@ -992,17 +1317,14 @@
 
   // ---------- Action availability ----------
   function actionTarget(group, type) {
-    if (type === "add-player") {
-      return isRoundOneNotRunning(group) ? 1 : null;
-    }
-    return getNextUnpublishedRound(group);
+    if (!getActionEligibleRounds(group).length) return null;
+    return defaultActionRound(group, type);
   }
 
   function actionTargetReason(group, type) {
     const target = actionTarget(group, type);
     if (target) return null;
-    if (type === "late-entry" && isRoundOneNotRunning(group)) return "Erst nach Beginn von Runde 1.";
-    return "Keine Runde mehr offen, die noch nicht in der Ergebniseingabe ist.";
+    return "Keine Runde mehr offen, die noch nicht veröffentlicht oder abgeschlossen ist.";
   }
 
   function correctionEffectMessage(group, roundNumber) {
@@ -1050,19 +1372,24 @@
     $$("[data-pv-sidebar-mode]", root).forEach((button) => {
       button.classList.toggle("active", button.dataset.pvSidebarMode === variantState.bSidebarMode);
     });
+    syncFlowModeButtons();
     const body = $("#pv-sidebar-body");
     if (!body) return;
     if (variantState.bSidebarPanel === "standings") {
       const rows = getStandingsForGroup(group);
+      const upToRound = getUpToRound(group);
+      const roundLabelText =
+        upToRound > 0 ? `Stand nach Runde ${upToRound}` : "Stand vor Runde 1";
       body.innerHTML = `
         <div class="pv-sidebar-panel">
           <div class="pv-sidebar-panel-head">
             <h2>Rangliste</h2>
-            <span>${group.roundInfo.filter((round) => round.status === "completed").length > 0 ? `nach Runde ${group.roundInfo.filter((round) => round.status === "completed").length}` : "Live"}</span>
+            <span>${roundLabelText}</span>
           </div>
+          <p class="pv-standings-context">Wertung: Buchholz</p>
           <table class="pv-standings-table">
             <thead>
-              <tr><th>Rg.</th><th>Name</th><th class="pv-num">Pkt.</th><th class="pv-num">BH</th></tr>
+              <tr><th>Rg.</th><th>Name</th><th class="pv-num">Pkt.</th><th class="pv-num">Buchholz</th></tr>
             </thead>
             <tbody>
               ${
@@ -1103,28 +1430,55 @@
       `;
       return;
     }
+    if (variantState.bSidebarPanel === "prints") {
+      body.innerHTML = `
+        <div class="pv-sidebar-panel">
+          <div class="pv-sidebar-panel-head">
+            <h2>Ausdrucke</h2>
+            <span>Prototyp</span>
+          </div>
+          <div class="pv-print-list">
+            ${printOptionsMarkup(group, "pv-print-item")}
+          </div>
+          <p class="pv-action-hint">
+            Wähle einen Ausdruck für die Gruppe ${esc(group.name)}. Nicht verfügbare
+            Ausdrucke werden deaktiviert, bis die Runde bereit ist.
+          </p>
+        </div>
+      `;
+      return;
+    }
+    const eligible = getActionEligibleRounds(group);
     const addMode = isRoundOneNotRunning(group);
-    const target = getNextUnpublishedRound(group);
-    const canAdd = addMode && group.candidates.length > 0;
-    const canLate = !addMode && Boolean(target) && group.candidates.length > 0;
-    const withdrawnNames = new Set((group.adjustments.withdrawn ?? []).map((entry) => entry.name));
-    const activeChoices = group.players.filter((player) => !withdrawnNames.has(player.name));
-    const canBye = Boolean(target) && activeChoices.length > 0;
-    const canWithdraw = Boolean(target) && activeChoices.length > 0;
+    const target = defaultActionRound(group, addMode ? "add-player" : "late-entry");
+    const canAdd = eligible.length > 0 && group.candidates.length > 0;
+    const canLate = !addMode && eligible.length > 0 && group.candidates.length > 0;
+    const canBye = eligible.some(
+      (roundNumber) => eligiblePlayersForAction(group, "bye", roundNumber).length > 0,
+    );
+    const canWithdraw = eligible.some(
+      (roundNumber) =>
+        eligiblePlayersForAction(group, "withdraw", roundNumber).length > 0,
+    );
     const canCorrect = hasAnyCorrectionCandidate(group);
     const addTitle = addMode ? "Spieler hinzufügen" : "Late Entry registrieren";
     const addSub = addMode
-      ? "Nur vor Beginn von Runde 1"
+      ? "Runde wählbar · aus offiziellen Meldungen"
       : target
-        ? `Für Runde ${target} · aus offiziellen Meldungen`
+        ? "Runde wählbar · aus offiziellen Meldungen"
         : actionTargetReason(group, "late-entry");
     const addAction = addMode ? "add-player" : "late-entry";
     const addDisabled = addMode ? !canAdd : !canLate;
+    const roundHead = eligible.length > 1
+      ? "Runde wählbar"
+      : eligible.length === 1
+        ? `Runde ${eligible[0]} wählbar`
+        : "Keine offene Runde";
     body.innerHTML = `
       <div class="pv-sidebar-panel">
         <div class="pv-sidebar-panel-head">
           <h2>Aktionen</h2>
-          <span>${target ? `Nächste offene Runde: ${target}` : "Keine offene Runde"}</span>
+          <span>${roundHead}</span>
         </div>
         <div class="pv-action-list">
           <button class="pv-action-btn" type="button" data-pv-action="${addAction}" ${addDisabled ? "disabled" : ""}>
@@ -1138,14 +1492,14 @@
             ${icons.bye}
             <span class="pv-action-text">
               <span class="pv-action-title">Bye registrieren</span>
-              <span class="pv-action-sub">${target ? `Runde ${target} · ½ Punkt (aus swissly)` : "Keine offene Runde"}</span>
+              <span class="pv-action-sub">${eligible.length ? "Runde wählen · ½ Punkt (aus swissly)" : "Keine offene Runde"}</span>
             </span>
           </button>
           <button class="pv-action-btn" type="button" data-pv-action="withdraw" ${canWithdraw ? "" : "disabled"}>
             ${icons.withdraw}
             <span class="pv-action-text">
               <span class="pv-action-title">Rückzug registrieren</span>
-              <span class="pv-action-sub">${target ? `Ab Runde ${target} · bisherige Ergebnisse bleiben` : "Keine offene Runde"}</span>
+              <span class="pv-action-sub">${eligible.length ? "Ab gewählter Runde · bisherige Ergebnisse bleiben" : "Keine offene Runde"}</span>
             </span>
           </button>
           <button class="pv-action-btn" type="button" data-pv-action="correct" ${canCorrect ? "" : "disabled"}>
@@ -1157,11 +1511,8 @@
           </button>
         </div>
         <p class="pv-action-hint">
-          ${
-            addMode
-              ? "Änderungen an einer noch nicht veröffentlichten Runde lösen einen Hinweis zum Neugenerieren der Paarungen aus."
-              : "Änderungen gelten nur für eine Runde, die noch nicht in der Ergebniseingabe ist. Laufende und veröffentlichte Runden bleiben unverändert."
-          }
+          Wähle Aktion, Runde und Spieler:in. Noch nicht veröffentlichte Runden werden bei
+          Bedarf neu generiert; laufende und veröffentlichte Runden bleiben unverändert.
         </p>
       </div>
     `;
@@ -1209,6 +1560,8 @@
     if (!isC) return;
     const admin = document.querySelector("[data-group-admin='open']");
     if (!admin) return;
+    const card = admin.closest(".group-phase-card");
+    const header = card?.querySelector(".group-phase-header");
     admin.classList.add("pv-card-actions");
     admin.innerHTML = `
       <button class="pv-card-actions-trigger" id="pv-c-actions-trigger" type="button" aria-expanded="false" aria-controls="pv-c-actions-menu">
@@ -1224,6 +1577,31 @@
         <button type="button" role="menuitem" data-pv-action="withdraw">${icons.withdraw} Rückzug registrieren</button>
       </div>
     `;
+    if (header) {
+      let controls = header.querySelector(".pv-c-card-controls");
+      if (!controls) {
+        controls = document.createElement("div");
+        controls.className = "pv-c-card-controls";
+        const startButton = header.querySelector(".group-start-button");
+        if (startButton) controls.appendChild(startButton);
+        controls.appendChild(admin);
+        header.appendChild(controls);
+      }
+      if (!controls.querySelector("#pv-print-dashboard")) {
+        const printWrap = document.createElement("div");
+        printWrap.className = "pv-print-dropdown pv-c-print-dropdown";
+        printWrap.id = "pv-print-dashboard";
+        printWrap.innerHTML = `
+          <button class="btn btn-outline pv-print-trigger" type="button" aria-expanded="false" aria-haspopup="menu">
+            ${icons.printer}
+            <span>Ausdrucke</span>
+            ${icons.chevron}
+          </button>
+          <div class="pv-print-menu" role="menu" hidden></div>
+        `;
+        controls.appendChild(printWrap);
+      }
+    }
     const trigger = $("#pv-c-actions-trigger", admin);
     if (trigger) {
       trigger.addEventListener("click", (event) => {
@@ -1266,26 +1644,35 @@
       admin.hidden = !(group.inPlay && !allRoundsCompleted);
       admin.classList.add("pv-card-actions");
     }
+    const roundList = card.querySelector(".group-round-list");
+    if (roundList) roundList.hidden = true;
+    const cardPrintActions = card.querySelector(".card-print-actions");
+    if (cardPrintActions) cardPrintActions.hidden = true;
+    const eligible = getActionEligibleRounds(group);
     const addBtn = card.querySelector('[data-pv-action="add-player"]');
     const lateBtn = card.querySelector('[data-pv-action="late-entry"]');
     const byeBtn = card.querySelector('[data-pv-action="bye"]');
     const withdrawBtn = card.querySelector('[data-pv-action="withdraw"]');
     const addMode = isRoundOneNotRunning(group);
-    const target = getNextUnpublishedRound(group);
     if (addBtn) {
       addBtn.hidden = !addMode;
-      addBtn.disabled = !addMode || group.candidates.length === 0;
+      addBtn.disabled =
+        !addMode || !eligible.length || group.candidates.length === 0;
     }
     if (lateBtn) {
       lateBtn.hidden = addMode;
-      lateBtn.disabled = addMode || !target || group.candidates.length === 0;
+      lateBtn.disabled =
+        addMode || !eligible.length || group.candidates.length === 0;
     }
-    const withdrawnNames = new Set(
-      (group.adjustments.withdrawn ?? []).map((entry) => entry.name),
+    const canBye = eligible.some(
+      (roundNumber) => eligiblePlayersForAction(group, "bye", roundNumber).length > 0,
     );
-    const canChoose = Boolean(target) && group.players.some((p) => !withdrawnNames.has(p.name));
-    if (byeBtn) byeBtn.disabled = !canChoose;
-    if (withdrawBtn) withdrawBtn.disabled = !canChoose;
+    const canWithdraw = eligible.some(
+      (roundNumber) =>
+        eligiblePlayersForAction(group, "withdraw", roundNumber).length > 0,
+    );
+    if (byeBtn) byeBtn.disabled = !canBye;
+    if (withdrawBtn) withdrawBtn.disabled = !canWithdraw;
     $$(".group-round-row", card).forEach((row, index) => {
       const roundObj = group.roundInfo[index];
       if (!roundObj) return;
@@ -1295,6 +1682,8 @@
     });
     const printPairings = card.querySelector("[data-print-pairings-group]");
     if (printPairings) printPairings.hidden = group.roundInfo[0].status === "open";
+    const printDropdown = card.querySelector("#pv-print-dashboard");
+    if (printDropdown) updatePrintDropdown(printDropdown, group);
     const allDone = group.roundInfo.every((roundObj) => roundObj.status === "completed");
     const finishBtn = $("#finish-tournament-button");
     if (finishBtn) finishBtn.hidden = true;
@@ -1341,7 +1730,15 @@
       if (isC) updateButtonLabel(back, "Zurück zum Dashboard");
     }
     const reviewButton = $("#review-results-button");
-    if (reviewButton) updateButtonLabel(reviewButton, "Ergebnisse bestätigen");
+    if (reviewButton) {
+      updateButtonLabel(
+        reviewButton,
+        variantState.skipReview && !variantState.correction
+          ? "Ergebnisse veröffentlichen"
+          : "Ergebnisse bestätigen",
+      );
+    }
+    refreshPrintDropdown("print-pairings-button", "pv-print-entry", group);
     const regenerate = $("#regenerate-pairings-button");
     if (regenerate) regenerate.hidden = true;
     const editPairings = $("#edit-pairings-button");
@@ -1392,6 +1789,11 @@
         ? variantState.correction
         : null;
     setByeNote($("#round-review-bye"), roundObj);
+    const reviewStandingsMeta = $("#review-standings-meta");
+    if (reviewStandingsMeta) {
+      reviewStandingsMeta.textContent = `Stand nach Runde ${roundNumber} · Wertung: Buchholz`;
+    }
+    refreshPrintDropdown("print-results-button", "pv-print-review", group);
     const completedCorrection = Boolean(correction) && roundObj.status === "completed";
     const label = $("#finish-round-label");
     if (label) {
@@ -1418,9 +1820,54 @@
     );
   }
 
+  function allResultsEntered(roundObj) {
+    return (
+      Boolean(roundObj) &&
+      roundObj.pairings.length > 0 &&
+      roundObj.pairings.every((pairing) => Boolean(pairing.result))
+    );
+  }
+
+  function scheduleDirectPublish() {
+    const group = getOpenGroup();
+    const roundNumber = group?.activeRound;
+    const roundObj = roundNumber ? group?.roundInfo[roundNumber - 1] : null;
+    const shouldPublish =
+      variantState.skipReview &&
+      currentScreen === "round-entry" &&
+      !variantState.correction &&
+      roundObj &&
+      roundObj.status === "active" &&
+      roundObj.pairingsPublished &&
+      allResultsEntered(roundObj);
+    window.clearTimeout(variantState.autoPublishTimer);
+    if (!shouldPublish) return;
+    variantState.autoPublishTimer = window.setTimeout(() => {
+      variantState.autoPublishTimer = null;
+      const currentGroup = getOpenGroup();
+      const currentRoundNumber = currentGroup?.activeRound;
+      const currentRoundObj = currentRoundNumber
+        ? currentGroup.roundInfo[currentRoundNumber - 1]
+        : null;
+      if (
+        !variantState.skipReview ||
+        currentScreen !== "round-entry" ||
+        variantState.correction ||
+        !currentRoundObj ||
+        currentRoundObj.status !== "active" ||
+        !currentRoundObj.pairingsPublished ||
+        !allResultsEntered(currentRoundObj)
+      ) {
+        return;
+      }
+      handleFinishRound();
+    }, 0);
+  }
+
   window.renderRoundEntryScreen = function renderRoundEntryScreenVariant() {
     originalRenderRoundEntryScreen();
     decorateRoundEntryScreen();
+    scheduleDirectPublish();
   };
   window.renderRoundReviewScreen = function renderRoundReviewScreenVariant() {
     originalRenderRoundReviewScreen();
@@ -1447,7 +1894,7 @@
     variantState.prompt = null;
   }
 
-  function openPrompt({ kicker, title, message, confirmLabel, onConfirm }) {
+  function openPrompt({ kicker, title, message, confirmLabel, onConfirm, modal = false }) {
     variantState.actionPopover = null;
     variantState.prompt = { onConfirm };
     $("#pv-popover-kicker").textContent = kicker;
@@ -1457,7 +1904,7 @@
       <button class="btn btn-outline" type="button" data-pv-popover-cancel>Abbrechen</button>
       <button class="btn btn-primary" type="button" data-pv-popover-confirm>${esc(confirmLabel)}</button>
     `;
-    showPopover(isB ? "anchored" : "modal");
+    showPopover(modal || isC ? "modal" : "anchored");
   }
 
   function actionTitle(type) {
@@ -1470,25 +1917,35 @@
     }[type];
   }
 
+  function actionNeedsRound(type) {
+    return type === "bye" || type === "withdraw" || type === "late-entry";
+  }
+
   function actionTopNote(group, type, target) {
     if (type === "bye") {
-      return `<p class="pv-popover-note">Bye für Runde ${target} · <strong>½ Punkt</strong> (aus swissly übernommen, nicht änderbar).</p>`;
+      return target
+        ? `<p class="pv-popover-note">Bye für Runde ${target} · <strong>½ Punkt</strong> (aus swissly übernommen, nicht änderbar).</p>`
+        : `<p class="pv-popover-note">Wähle die Runde und danach die Spieler:in für das Bye. Das Bye zählt <strong>½ Punkt</strong> (aus swissly übernommen, nicht änderbar).</p>`;
     }
     if (type === "withdraw") {
-      return `<p class="pv-popover-note">Rückzug ab Runde ${target}. Bereits gespielte Ergebnisse bleiben bestehen; künftige und ungespielte Runden werden nicht gepaart (FIDE C.04.2 §3.2).</p>`;
+      return target
+        ? `<p class="pv-popover-note">Rückzug ab Runde ${target}. Bereits gespielte Ergebnisse bleiben bestehen; künftige und ungespielte Runden werden nicht gepaart (FIDE C.04.2 §3.2).</p>`
+        : `<p class="pv-popover-note">Wähle die Runde, ab der die Spieler:in zurückgezogen wird. Bereits gespielte Ergebnisse bleiben bestehen; künftige und ungespielte Runden werden nicht gepaart (FIDE C.04.2 §3.2).</p>`;
     }
     if (type === "add-player") {
       return `<p class="pv-popover-note">Neue:r Spieler:in für Runde 1. Wähle eine Person aus den offiziellen Meldungen.</p>`;
     }
     if (type === "late-entry") {
-      return `<p class="pv-popover-note">Late Entry ab Runde ${target}. Frühere Runden bleiben unangetastet; eine laufende Ergebniseingabe wird nicht neu generiert.</p>`;
+      return target
+        ? `<p class="pv-popover-note">Late Entry ab Runde ${target}. Frühere Runden bleiben unangetastet; eine laufende Ergebniseingabe wird nicht neu generiert.</p>`
+        : `<p class="pv-popover-note">Wähle die Runde und danach die Spieler:in aus den offiziellen Meldungen. Frühere Runden bleiben unangetastet; eine laufende Ergebniseingabe wird nicht neu generiert.</p>`;
     }
     return `<p class="pv-popover-note">Wähle die Runde, deren Ergebnisse du korrigieren möchtest. Es gelten die Regeln aus FIDE C.04.2.</p>`;
   }
 
   function choiceMarkup(name, title, sub, meta, selected) {
     return `
-      <button class="pv-choice ${selected ? "selected" : ""}" type="button" data-pv-choice="${esc(name)}">
+      <button class="pv-choice ${selected ? "selected" : ""}" type="button" data-pv-choice="${esc(name)}" aria-pressed="${selected ? "true" : "false"}">
         <span class="pv-choice-main">
           <strong>${esc(title)}</strong>
           <span>${esc(sub)}</span>
@@ -1496,6 +1953,33 @@
         ${meta ? `<span class="pv-choice-meta">${esc(meta)}</span>` : ""}
       </button>
     `;
+  }
+
+  function roundChoiceMarkup(group, state) {
+    return group.roundInfo
+      .map((roundObj) => {
+        const eligible =
+          roundObj.status === "open" ||
+          (roundObj.status === "active" && !roundObj.pairingsPublished);
+        const selected =
+          eligible && state.round === roundObj.number;
+        return `
+          <button
+            class="pv-choice pv-round-choice ${selected ? "selected" : ""}"
+            type="button"
+            data-pv-round-choice="${roundObj.number}"
+            aria-pressed="${selected ? "true" : "false"}"
+            ${eligible ? "" : "disabled"}
+          >
+            <span class="pv-choice-main">
+              <strong>Runde ${roundObj.number}</strong>
+              <span>${esc(roundStatusLabel(roundObj))}</span>
+            </span>
+            <span class="pv-choice-meta">${eligible ? "wählbar" : "nicht wählbar"}</span>
+          </button>
+        `;
+      })
+      .join("");
   }
 
   function actionChoices(group, state) {
@@ -1511,18 +1995,16 @@
       );
     }
     if (state.type === "bye" || state.type === "withdraw") {
-      const withdrawn = new Set((group.adjustments.withdrawn ?? []).map((entry) => entry.name));
-      return group.players
-        .filter((player) => !withdrawn.has(player.name))
-        .map((player) =>
-          choiceMarkup(
-            player.name,
-            `${player.title ? `${player.title} ` : ""}${player.name}`,
-            `${player.club} · ${String(player.fed).toUpperCase()}`,
-            `Elo ${player.elo}`,
-            state.selected === player.name,
-          ),
-        );
+      if (!state.round) return [];
+      return eligiblePlayersForAction(group, state.type, state.round).map((player) =>
+        choiceMarkup(
+          player.name,
+          `${player.title ? `${player.title} ` : ""}${player.name}`,
+          `${player.club} · ${String(player.fed).toUpperCase()}`,
+          `Elo ${player.elo}`,
+          state.selected === player.name,
+        ),
+      );
     }
     return [];
   }
@@ -1531,7 +2013,7 @@
     const state = variantState.actionPopover;
     if (!state) return;
     const group = getOpenGroup();
-    const target = state.target;
+    const target = state.round;
     $("#pv-popover-kicker").textContent = `Aktion · ${group.name}`;
     $("#pv-popover-title").textContent = actionTitle(state.type);
     const body = $("#pv-popover-body");
@@ -1543,7 +2025,7 @@
           (roundObj.status === "active" && roundObj.pairingsPublished),
       );
       body.innerHTML = `
-        ${actionTopNote(group, state.type, target)}
+        ${actionTopNote(group, state.type, null)}
         ${
           rounds.length
             ? `<div class="pv-choice-list">
@@ -1555,7 +2037,7 @@
                       roundObj.status === "completed"
                         ? "Abgeschlossen"
                         : "In Bearbeitung / Ergebnisse veröffentlicht",
-                      `${roundObj.pairings.filter((p) => p.result).length} Ergebnisse`,
+                      `${roundObj.pairings.filter((pairing) => pairing.result).length} Ergebnisse`,
                       false,
                     ),
                   )
@@ -1564,37 +2046,56 @@
             : `<p class="pv-popover-note">Noch keine Ergebnisse vorhanden.</p>`
         }
       `;
-      actions.innerHTML = `<button class="btn btn-outline" type="button" data-pv-popover-cancel>Schließen</button>`;
+      actions.innerHTML = `<button class="btn btn-outline" type="button" data-pv-popover-cancel>Abbrechen</button>`;
       showPopover(isB ? "anchored" : "modal");
       return;
     }
-    const choices =
+
+    const needsRound = actionNeedsRound(state.type);
+    const roundSection = needsRound
+      ? `
+        <div class="pv-form-section">
+          <div class="pv-form-label">Runde wählen</div>
+          <div class="pv-choice-list pv-round-list">${roundChoiceMarkup(group, state)}</div>
+        </div>
+      `
+      : "";
+    const choices = actionChoices(group, state);
+    let choicesHtml = choices.join("");
+    if (!choices.length) {
+      let emptyText = "Keine geeigneten Spieler:innen verfügbar.";
+      if (state.type === "add-player" || state.type === "late-entry") {
+        emptyText = "Keine offenen offiziellen Meldungen verfügbar.";
+      } else if (needsRound && !state.round) {
+        emptyText = "Wähle zuerst eine Runde, um passende Spieler:innen zu sehen.";
+      }
+      choicesHtml = `<p class="pv-popover-note">${emptyText}</p>`;
+    }
+    const playerLabel =
       state.type === "add-player" || state.type === "late-entry"
-        ? group.candidates
-        : actionChoices(group, state);
-    if (!state.selected && choices.length) {
-      state.selected =
-        (state.type === "add-player" || state.type === "late-entry"
-          ? choices[0].name
-          : choices[0]?.dataset?.name) ?? null;
-    }
-    let choicesHtml = actionChoices(group, state).join("");
-    if (!actionChoices(group, state).length) {
-      choicesHtml = `<p class="pv-popover-note">${
-        state.type === "add-player" || state.type === "late-entry"
-          ? "Keine offenen offiziellen Meldungen verfügbar."
-          : "Keine geeigneten Spieler verfügbar."
-      }</p>`;
-    }
-    const selected = state.selected;
+        ? "Spieler:in aus offiziellen Meldungen"
+        : "Spieler:in wählen";
+    const canConfirm = Boolean(state.selected) && (!needsRound || Boolean(state.round));
     body.innerHTML = `
       ${actionTopNote(group, state.type, target)}
-      <div class="pv-choice-list">${choicesHtml}</div>
+      ${roundSection}
+      <div class="pv-form-section">
+        <div class="pv-form-label">${playerLabel}</div>
+        <div class="pv-choice-list">${choicesHtml}</div>
+      </div>
     `;
+    const confirmLabel =
+      state.type === "add-player"
+        ? "Spieler hinzufügen"
+        : state.type === "late-entry"
+          ? "Late Entry registrieren"
+          : state.type === "bye"
+            ? "Bye registrieren"
+            : "Rückzug registrieren";
     actions.innerHTML = `
       <button class="btn btn-outline" type="button" data-pv-popover-cancel>Abbrechen</button>
-      <button class="btn btn-primary" type="button" data-pv-popover-confirm ${selected ? "" : "disabled"}>
-        ${state.type === "add-player" ? "Spieler hinzufügen" : state.type === "late-entry" ? "Late Entry registrieren" : state.type === "bye" ? "Bye registrieren" : "Rückzug registrieren"}
+      <button class="btn btn-primary" type="button" data-pv-popover-confirm ${canConfirm ? "" : "disabled"}>
+        ${confirmLabel}
       </button>
     `;
     showPopover(isB ? "anchored" : "modal");
@@ -1602,8 +2103,7 @@
 
   function openActionPopover(type) {
     const group = getOpenGroup();
-    const target = actionTarget(group, type);
-    if (type !== "correct" && !target) {
+    if (type !== "correct" && !actionTarget(group, type)) {
       showToast(`${group.name}: ${actionTargetReason(group, type)}`);
       return;
     }
@@ -1611,17 +2111,10 @@
       showToast("Noch keine Ergebnisse vorhanden, die korrigiert werden können.");
       return;
     }
-    const withdrawn = new Set((group.adjustments.withdrawn ?? []).map((entry) => entry.name));
-    let initial = null;
-    if (type === "add-player" || type === "late-entry") {
-      initial = group.candidates[0]?.name ?? null;
-    } else if (type === "bye" || type === "withdraw") {
-      initial = group.players.find((player) => !withdrawn.has(player.name))?.name ?? null;
-    }
     variantState.actionPopover = {
       type,
-      target,
-      selected: initial,
+      round: type === "add-player" ? 1 : null,
+      selected: null,
     };
     variantState.prompt = null;
     renderActionPopover();
@@ -1683,11 +2176,12 @@
     const state = variantState.actionPopover;
     if (!state || !state.selected) return;
     const group = getOpenGroup();
-    const target = state.target;
+    const target = state.round;
     const selectedName = state.selected;
     const selectedPlayer = group.players.find((player) => player.name === selectedName);
     if (state.type === "correct") return;
     if (state.type === "add-player" || state.type === "late-entry") {
+      if (state.type === "late-entry" && !target) return;
       const candidateIndex = group.candidates.findIndex((player) => player.name === selectedName);
       if (candidateIndex < 0) return;
       const [candidate] = group.candidates.splice(candidateIndex, 1);
@@ -1696,7 +2190,11 @@
         group.players.push({ ...candidate, entryRound });
         if (entryRound > 1) {
           group.roundInfo.forEach((roundObj) => {
-            if (roundObj.number >= entryRound && roundObj.status === "active" && !roundObj.pairingsPublished) {
+            if (
+              roundObj.number >= entryRound &&
+              roundObj.status === "active" &&
+              !roundObj.pairingsPublished
+            ) {
               roundObj.needsRegeneration = true;
             }
           });
@@ -1706,10 +2204,10 @@
         state.type === "add-player"
           ? `${group.name}: Spieler hinzugefügt – ${selectedName}.`
           : `${group.name}: Late Entry für Runde ${entryRound} registriert – ${selectedName}.`;
-      commitPairingMutation(target, mutation, message, true);
+      commitPairingMutation(entryRound, mutation, message, true);
       return;
     }
-    if (!selectedPlayer) return;
+    if (!target || !selectedPlayer) return;
     if (state.type === "bye") {
       const mutation = () => {
         group.adjustments.byes = (group.adjustments.byes ?? []).filter(
@@ -1726,9 +2224,14 @@
     }
     if (state.type === "withdraw") {
       const mutation = () => {
-        if (!(group.adjustments.withdrawn ?? []).some((entry) => entry.name === selectedName)) {
-          group.adjustments.withdrawn.push({ name: selectedName });
+        const entries = group.adjustments.withdrawn ?? [];
+        const index = entries.findIndex((entry) => entry.name === selectedName);
+        if (index >= 0) {
+          entries[index] = { name: selectedName, fromRound: target };
+        } else {
+          entries.push({ name: selectedName, fromRound: target });
         }
+        group.adjustments.withdrawn = entries;
       };
       commitPairingMutation(
         target,
@@ -1851,6 +2354,7 @@
     renderOverviewCheckin();
     if (isC) decorateCDashboard(group);
     if (isB) syncBSidebarState(group);
+    syncFlowModeButtons();
     document.title =
       variant === "b"
         ? "swissly PLAY – Variante B"
@@ -1919,6 +2423,22 @@
         closePopover();
         return;
       }
+      const roundChoice = event.target.closest("[data-pv-round-choice]");
+      if (roundChoice) {
+        if (variantState.prompt || !variantState.actionPopover || roundChoice.disabled) return;
+        const state = variantState.actionPopover;
+        if (state.type === "correct") return;
+        state.round = Number(roundChoice.dataset.pvRoundChoice);
+        const group = getOpenGroup();
+        // Reset the player selection when it is not available for the chosen round.
+        const eligibleNames =
+          state.type === "bye" || state.type === "withdraw"
+            ? eligiblePlayersForAction(group, state.type, state.round).map((p) => p.name)
+            : group.candidates.map((p) => p.name);
+        if (!eligibleNames.includes(state.selected)) state.selected = null;
+        renderActionPopover();
+        return;
+      }
       const choice = event.target.closest("[data-pv-choice]");
       if (choice) {
         if (variantState.prompt) return;
@@ -1957,6 +2477,56 @@
     clone.addEventListener("click", handleFinishRound);
   }
 
+  // Confirm before publishing pairings, and support the direct-publish prototype mode.
+  const publishPairingsButton = $("#publish-pairings-button");
+  if (publishPairingsButton) {
+    const clone = publishPairingsButton.cloneNode(true);
+    publishPairingsButton.replaceWith(clone);
+    clone.addEventListener("click", () => {
+      const group = getOpenGroup();
+      const roundNumber = group.activeRound;
+      const roundObj = roundNumber ? group.roundInfo[roundNumber - 1] : null;
+      if (!roundObj) return;
+      openPrompt({
+        kicker: `Runde ${roundNumber} · Paarungen`,
+        title: "Bist du dir sicher?",
+        message: `Du möchtest die Paarungen für Runde ${roundNumber} veröffentlichen. Danach kannst du Ergebnisse eintragen; Paarungen lassen sich nur noch im Ausnahmefall korrigieren.`,
+        confirmLabel: "Paarungen veröffentlichen",
+        modal: true,
+        onConfirm: () => {
+          roundObj.pairingsPublished = true;
+          roundObj.manualEditing = false;
+          group.activeRoundView = "entry";
+          closePopover();
+          renderScreen();
+          showToast(
+            `${group.name}: Paarungen Runde ${roundNumber} veröffentlicht. Du kannst jetzt Ergebnisse eintragen.`,
+          );
+        },
+      });
+    });
+  }
+
+  const reviewResultsButton = $("#review-results-button");
+  if (reviewResultsButton) {
+    const clone = reviewResultsButton.cloneNode(true);
+    reviewResultsButton.replaceWith(clone);
+    clone.addEventListener("click", () => {
+      const group = getOpenGroup();
+      const roundNumber = group.activeRound;
+      const roundObj = roundNumber ? group.roundInfo[roundNumber - 1] : null;
+      const pairings = roundObj?.pairings ?? [];
+      if (!pairings.length || pairings.some((pairing) => !pairing.result)) return;
+      if (variantState.skipReview && !variantState.correction) {
+        handleFinishRound();
+        return;
+      }
+      group.activeRoundView = "review";
+      currentScreen = "round-review";
+      renderScreen();
+    });
+  }
+
   const reportSubmit = $("#pv-report-submit");
   if (reportSubmit) reportSubmit.addEventListener("click", submitReport);
   const successBack = $("#pv-success-back");
@@ -1990,10 +2560,44 @@
     true,
   );
 
+  document.addEventListener("click", (event) => {
+    const flowButton = event.target.closest("[data-pv-flow-mode]");
+    if (flowButton) {
+      setFlowMode(flowButton.dataset.pvFlowMode);
+      return;
+    }
+    const printTrigger = event.target.closest(".pv-print-trigger");
+    if (printTrigger) {
+      const wrap = printTrigger.closest(".pv-print-dropdown");
+      const menu = wrap?.querySelector(".pv-print-menu");
+      if (!menu) return;
+      const willOpen = menu.hidden;
+      closeAllPrintMenus();
+      menu.hidden = !willOpen;
+      printTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      event.stopPropagation();
+      return;
+    }
+    const printItem = event.target.closest("[data-pv-print]");
+    if (printItem) {
+      if (printItem.disabled) return;
+      handlePrintItem(
+        printItem.dataset.pvPrint,
+        Number(printItem.dataset.pvRound || 0) || null,
+      );
+      closeAllPrintMenus();
+      return;
+    }
+    if (!event.target.closest(".pv-print-dropdown")) {
+      closeAllPrintMenus();
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closePopover();
     closeCActionMenu();
+    closeAllPrintMenus();
     if (document.body.classList.contains("pv-drawer-open")) {
       document.body.classList.remove("pv-drawer-open");
       if (sidebarBackdrop) sidebarBackdrop.hidden = true;
@@ -2007,6 +2611,8 @@
 
   // ---------- Boot ----------
   setupStaticInfo();
+  setupPlayerDialogMerged();
+  setupCFlowToggle();
   setupCActionsMenu();
   setupVariantFlowProgress();
   resetToSwisslyOverview();

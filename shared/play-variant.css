@@ -757,13 +757,48 @@ body[data-variant="b"] .pv-sidebar-backdrop,
 }
 
 /* C: card action menu */
+body[data-variant="c"] .group-phase-header {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+body[data-variant="c"] .pv-c-card-controls {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+body[data-variant="c"] .pv-c-card-controls .group-start-button,
+body[data-variant="c"] .pv-c-card-controls .pv-print-trigger {
+  padding-right: 11px;
+  padding-left: 11px;
+}
+
+@media (max-width: 640px) {
+  body[data-variant="c"] .pv-c-card-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+body[data-variant="c"] .group-round-list {
+  display: none !important;
+}
+
+body[data-variant] .card-print-actions {
+  display: none !important;
+}
+
 body[data-variant="c"] .group-admin-actions.pv-card-actions {
   position: relative;
   display: flex;
   justify-content: flex-end;
-  width: 100%;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  width: auto;
+  padding-top: 0;
+  border-top: 0;
 }
 
 body[data-variant="c"] .group-admin-actions.pv-card-actions[hidden] {
@@ -840,6 +875,184 @@ body[data-variant="c"] .group-admin-actions.pv-card-actions[hidden] {
   height: 1px;
   margin: 4px 4px;
   background: var(--border);
+}
+
+/* Print dropdowns and print lists */
+.pv-print-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.pv-print-trigger {
+  gap: 6px;
+}
+
+.pv-print-trigger svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pv-print-trigger svg:last-child {
+  width: 13px;
+  height: 13px;
+  transition: transform 150ms ease;
+}
+
+.pv-print-trigger[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.pv-print-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 45;
+  display: flex;
+  width: 286px;
+  max-height: min(420px, calc(100dvh - 160px));
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 14px 34px -14px rgb(26 25 24 / 0.35);
+}
+
+.pv-print-menu[hidden] {
+  display: none !important;
+}
+
+.pv-print-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pv-print-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pv-print-menu .pv-print-item {
+  padding: 7px 8px;
+  border-color: transparent;
+  border-radius: 6px;
+}
+
+.pv-print-item:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+
+.pv-print-item:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.pv-print-item-label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pv-print-item-meta {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  text-align: right;
+}
+
+/* Standings context + player merged view */
+.pv-standings-context {
+  margin: 0 4px 2px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.pv-player-history {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.pv-player-history > h3 {
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* Internal prototype flow switch */
+.pv-proto-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pv-proto-flow-label {
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body[data-variant="b"].pv-sidebar-collapsed .pv-proto-flow {
+  display: none;
+}
+
+body[data-variant="c"] .management-header .pv-proto-flow {
+  align-items: flex-end;
+  gap: 3px;
+}
+
+body[data-variant="c"] .management-header .pv-proto-flow-label {
+  font-size: 10px;
+}
+
+/* Action popover round and player sections */
+.pv-form-section {
+  margin-top: 10px;
+}
+
+.pv-form-label {
+  margin-bottom: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pv-form-section .pv-choice-list {
+  margin-top: 0;
+  max-height: 190px;
+}
+
+.pv-round-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pv-round-choice {
+  min-height: 50px;
+}
+
+.pv-round-choice:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 /* Report and success screens */
