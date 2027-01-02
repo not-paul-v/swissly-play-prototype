@@ -1088,6 +1088,249 @@ body[data-variant] #review-results-button:disabled {
   cursor: not-allowed;
 }
 
+/* Prototype progress bar variants (switchable) */
+.pv-progress-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pv-progress-toolbar-label {
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pv-progress-switch {
+  gap: 2px;
+  padding: 2px;
+}
+
+.pv-progress-switch button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* Variante 1: verbundene Schritt-Leiste */
+.pv-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+}
+
+.pv-flow-step {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.pv-flow-step-line {
+  position: absolute;
+  top: 13px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+  transition: background-color 180ms ease;
+}
+
+.pv-flow-step:first-child .pv-flow-step-line {
+  display: none;
+}
+
+.pv-flow-step.done .pv-flow-step-line,
+.pv-flow-step.current .pv-flow-step-line {
+  background: color-mix(in srgb, var(--primary) 62%, var(--border));
+}
+
+.pv-flow-step-node {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.pv-flow-step-node svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pv-flow-step.done .pv-flow-step-node {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.pv-flow-step.current .pv-flow-step-node {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent);
+}
+
+.pv-flow-step-label {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.pv-flow-step.done .pv-flow-step-label {
+  color: var(--foreground);
+}
+
+.pv-flow-step.current .pv-flow-step-label {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+/* Variante 2: kompakter Fokus-Balken */
+.pv-flow-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+}
+
+.pv-flow-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pv-flow-bar-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pv-flow-bar-kicker {
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pv-flow-bar-copy strong {
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.pv-flow-bar-percent {
+  flex-shrink: 0;
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.pv-flow-bar-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 85%, var(--border));
+}
+
+.pv-flow-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--primary),
+    color-mix(in srgb, var(--primary) 72%, #bba3ff)
+  );
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--primary) 55%, transparent);
+  transition: width 240ms ease;
+}
+
+.pv-flow-bar-labels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+
+.pv-flow-bar-labels span {
+  text-align: center;
+}
+
+.pv-flow-bar-labels span:first-child {
+  text-align: left;
+}
+
+.pv-flow-bar-labels span:last-child {
+  text-align: right;
+}
+
+.pv-flow-bar-labels span.done {
+  color: var(--foreground);
+}
+
+.pv-flow-bar-labels span.current {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+@media (max-width: 640px) {
+  .pv-progress-toolbar {
+    justify-content: flex-start;
+  }
+
+  .pv-flow-steps {
+    padding: 12px 8px 10px;
+  }
+
+  .pv-flow-step-label {
+    font-size: 10.5px;
+  }
+
+  .pv-flow-bar {
+    padding: 12px 12px 10px;
+  }
+
+  .pv-flow-bar-labels {
+    font-size: 9.5px;
+  }
+}
+
 /* Action popover round and player sections */
 .pv-form-section {
   margin-top: 10px;

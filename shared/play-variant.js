@@ -40,6 +40,7 @@
     actionPopover: null,
     prompt: null,
     skipReview: isC,
+    progressVariant: "steps",
     entryTimer: null,
   };
 
@@ -448,6 +449,7 @@
     variantState.actionPopover = null;
     variantState.prompt = null;
     variantState.skipReview = isC;
+    variantState.progressVariant = "steps";
     window.clearTimeout(variantState.entryTimer);
     closePopover();
     closeCActionMenu();
@@ -1123,50 +1125,169 @@
     `;
   }
 
-  // Flow progress: no configuration step in B/C.
+  // Flow progress: no configuration step in B/C, three switchable prototype variants.
   const flowSteps = [
     "Paarungen Runde 1",
     "Ergebnisse Runde 1",
     "Paarungen Runde 2",
     "Ergebnisse Runde 2",
   ];
+  const progressVariants = [
+    { id: "steps", label: "Schritte" },
+    { id: "bar", label: "Balken" },
+    { id: "classic", label: "Klassisch" },
+  ];
+  function progressStepFor(progress) {
+    const screenId = progress.closest(".screen")?.id;
+    if (screenId === "round-entry-screen" || screenId === "round-review-screen") {
+      const group = getOpenGroup();
+      const roundNumber = group?.activeRound ?? 1;
+      const roundObj = group?.roundInfo?.[roundNumber - 1];
+      const isResultsStep =
+        screenId === "round-review-screen" ||
+        (roundObj && roundObj.pairingsPublished && group.activeRoundView !== "pairings");
+      if (roundNumber === 1) return isResultsStep ? 1 : 0;
+      return isResultsStep ? 3 : 2;
+    }
+    return 0;
+  }
+  function flowStepClass(index, step) {
+    if (index < step) return "done";
+    if (index === step) return "current";
+    return "upcoming";
+  }
+  function renderProgressVariantMarkup(variant, step) {
+    if (variant === "bar") {
+      const percent = Math.round(((step + 1) / flowSteps.length) * 100);
+      return `
+        <div class="pv-flow-bar">
+          <div class="pv-flow-bar-head">
+            <div class="pv-flow-bar-copy">
+              <span class="pv-flow-bar-kicker">Schritt ${step + 1} von ${flowSteps.length}</span>
+              <strong>${flowSteps[step]}</strong>
+            </div>
+            <span class="pv-flow-bar-percent" aria-hidden="true">${percent} %</span>
+          </div>
+          <div
+            class="pv-flow-bar-track"
+            role="progressbar"
+            aria-label="Turnierfortschritt"
+            aria-valuemin="1"
+            aria-valuemax="${flowSteps.length}"
+            aria-valuenow="${step + 1}"
+            aria-valuetext="${flowSteps[step]}"
+          >
+            <span class="pv-flow-bar-fill" style="width: ${percent}%"></span>
+          </div>
+          <div class="pv-flow-bar-labels">
+            ${flowSteps
+              .map(
+                (label, index) =>
+                  `<span class="${flowStepClass(index, step)}">${label}</span>`,
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+    if (variant === "classic") {
+      return `
+        <div class="flow-progress-track">
+          ${flowSteps
+            .map((_, index) => {
+              const state = flowStepClass(index, step);
+              const classes = [
+                "flow-progress-segment",
+                state === "done" ? "done" : "",
+                state === "current" ? "current" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return `<span class="${classes}" data-step="${index}"></span>`;
+            })
+            .join("")}
+        </div>
+        <div class="flow-progress-labels">
+          ${flowSteps
+            .map((label, index) => {
+              const state = flowStepClass(index, step);
+              const classes = [
+                state === "done" ? "done" : "",
+                state === "current" ? "current" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return `<span data-step="${index}"${classes ? ` class="${classes}"` : ""}>${label}</span>`;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+    return `
+      <div class="pv-flow-steps" role="list" aria-label="Turnierfortschritt">
+        ${flowSteps
+          .map((label, index) => {
+            const state = flowStepClass(index, step);
+            return `
+              <div class="pv-flow-step ${state}" role="listitem"${
+                state === "current" ? ' aria-current="step"' : ""
+              }>
+                <span class="pv-flow-step-line" aria-hidden="true"></span>
+                <span class="pv-flow-step-node">${
+                  state === "done" ? icons.check : index + 1
+                }</span>
+                <span class="pv-flow-step-label">${label}</span>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
   function setupVariantFlowProgress() {
     $$(".flow-progress").forEach((progress) => {
       progress.innerHTML = `
-        <div class="flow-progress-track">
-          ${flowSteps.map((_, index) => `<span class="flow-progress-segment" data-step="${index}"></span>`).join("")}
+        <div class="pv-progress-toolbar">
+          <span class="pv-progress-toolbar-label">Prototyp · Fortschritt</span>
+          <div class="segmented pv-progress-switch" role="group" aria-label="Fortschrittsanzeige">
+            ${progressVariants
+              .map(
+                (variant) =>
+                  `<button type="button" data-pv-progress-variant="${variant.id}">${variant.label}</button>`,
+              )
+              .join("")}
+          </div>
         </div>
-        <div class="flow-progress-labels">
-          ${flowSteps.map((label, index) => `<span data-step="${index}">${label}</span>`).join("")}
-        </div>
+        <div class="pv-progress-mount"></div>
       `;
+    });
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pv-progress-variant]");
+      if (!button) return;
+      const nextVariant = button.dataset.pvProgressVariant;
+      if (
+        !progressVariants.some((variant) => variant.id === nextVariant) ||
+        variantState.progressVariant === nextVariant
+      ) {
+        return;
+      }
+      variantState.progressVariant = nextVariant;
+      window.renderFlowProgress();
+      const label = progressVariants.find((variant) => variant.id === nextVariant)?.label;
+      if (label) showToast(`Prototyp: Fortschrittsanzeige – ${label}.`);
     });
   }
   window.renderFlowProgress = function renderFlowProgressVariant() {
     $$(".flow-progress").forEach((progress) => {
-      const screen = progress.closest(".screen");
-      const screenId = screen?.id;
-      let step = 0;
-      if (screenId === "round-entry-screen" || screenId === "round-review-screen") {
-        const group = getOpenGroup();
-        const roundNumber = group?.activeRound ?? 1;
-        const roundObj = group?.roundInfo?.[roundNumber - 1];
-        const isResultsStep =
-          screenId === "round-review-screen" ||
-          (roundObj && roundObj.pairingsPublished && group.activeRoundView !== "pairings");
-        if (roundNumber === 1) step = isResultsStep ? 1 : 0;
-        else step = isResultsStep ? 3 : 2;
-      }
-      $$(".flow-progress-segment", progress).forEach((segment) => {
-        const index = Number(segment.dataset.step);
-        segment.classList.toggle("done", index < step);
-        segment.classList.toggle("current", index === step);
+      const step = progressStepFor(progress);
+      const mount = progress.querySelector(".pv-progress-mount");
+      if (!mount) return;
+      $$("[data-pv-progress-variant]", progress).forEach((button) => {
+        const active = button.dataset.pvProgressVariant === variantState.progressVariant;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
       });
-      $$(".flow-progress-labels span", progress).forEach((label) => {
-        const index = Number(label.dataset.step);
-        label.classList.toggle("done", index < step);
-        label.classList.toggle("current", index === step);
-      });
+      mount.innerHTML = renderProgressVariantMarkup(variantState.progressVariant, step);
     });
   };
 
