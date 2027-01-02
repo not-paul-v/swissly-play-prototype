@@ -1123,28 +1123,21 @@
     `;
   }
 
-  // Flow progress: one segment per round (no pairing/result sub-steps).
-  const flowRounds = ["Runde 1", "Runde 2"];
+  // Flow progress: no configuration step in B/C.
+  const flowSteps = [
+    "Paarungen Runde 1",
+    "Ergebnisse Runde 1",
+    "Paarungen Runde 2",
+    "Ergebnisse Runde 2",
+  ];
   function setupVariantFlowProgress() {
     $$(".flow-progress").forEach((progress) => {
       progress.innerHTML = `
-        <div class="pv-round-progress-track" role="list">
-          ${flowRounds
-            .map(
-              (label, index) => `
-                <div class="pv-round-progress-step" data-pv-round="${index + 1}" role="listitem">
-                  <span class="pv-round-progress-marker">
-                    <span class="pv-round-progress-number">${index + 1}</span>
-                    <span class="pv-round-progress-check">${icons.check}</span>
-                  </span>
-                  <span class="pv-round-progress-copy">
-                    <strong>${label}</strong>
-                    <span class="pv-round-progress-status">Offen</span>
-                  </span>
-                </div>
-              `,
-            )
-            .join("")}
+        <div class="flow-progress-track">
+          ${flowSteps.map((_, index) => `<span class="flow-progress-segment" data-step="${index}"></span>`).join("")}
+        </div>
+        <div class="flow-progress-labels">
+          ${flowSteps.map((label, index) => `<span data-step="${index}">${label}</span>`).join("")}
         </div>
       `;
     });
@@ -1153,23 +1146,26 @@
     $$(".flow-progress").forEach((progress) => {
       const screen = progress.closest(".screen");
       const screenId = screen?.id;
-      const group = getOpenGroup();
-      const activeRound =
-        screenId === "round-entry-screen" || screenId === "round-review-screen"
-          ? (group?.activeRound ?? 1)
-          : 1;
-      $$(".pv-round-progress-step", progress).forEach((stepEl) => {
-        const round = Number(stepEl.dataset.pvRound);
-        const done = round < activeRound;
-        const current = round === activeRound;
-        const status = done ? "Abgeschlossen" : current ? "Aktuell" : "Offen";
-        stepEl.classList.toggle("done", done);
-        stepEl.classList.toggle("current", current);
-        stepEl.classList.toggle("upcoming", !done && !current);
-        if (current) stepEl.setAttribute("aria-current", "step");
-        else stepEl.removeAttribute("aria-current");
-        const statusEl = stepEl.querySelector(".pv-round-progress-status");
-        if (statusEl) statusEl.textContent = status;
+      let step = 0;
+      if (screenId === "round-entry-screen" || screenId === "round-review-screen") {
+        const group = getOpenGroup();
+        const roundNumber = group?.activeRound ?? 1;
+        const roundObj = group?.roundInfo?.[roundNumber - 1];
+        const isResultsStep =
+          screenId === "round-review-screen" ||
+          (roundObj && roundObj.pairingsPublished && group.activeRoundView !== "pairings");
+        if (roundNumber === 1) step = isResultsStep ? 1 : 0;
+        else step = isResultsStep ? 3 : 2;
+      }
+      $$(".flow-progress-segment", progress).forEach((segment) => {
+        const index = Number(segment.dataset.step);
+        segment.classList.toggle("done", index < step);
+        segment.classList.toggle("current", index === step);
+      });
+      $$(".flow-progress-labels span", progress).forEach((label) => {
+        const index = Number(label.dataset.step);
+        label.classList.toggle("done", index < step);
+        label.classList.toggle("current", index === step);
       });
     });
   };
